@@ -216,6 +216,10 @@ When the agent's turn ends, the board:
      alert start once, after the command, not while it runs. Meanwhile the row says `Finishing`. A command that never
      ends (a server left running) holds it there: the agents are told to stop theirs before they finish, and `Ctrl+L`
      takes the work as it is.
+   - A Monitor (Claude Code's watch on a command, whose output lines come back to the agent as events) counts the same
+     way, from its start until its command ends, it expires, the agent stops it, or its own timeout passes. Its events
+     end nothing. Claude Code does not always write an expiry, so when the timeout passes the board looks at the
+     turn again by itself. A persistent Monitor has no timeout: it holds the task until it is stopped.
    - A reviewer whose turn its provider cut off is retried by the board ([a turn cut off by the provider](provider-errors.md)).
    - It starts with your own hooks off, and is not started at all when its program says it is signed out here
      ([the reviewer's own start-up screens](#the-reviewers-own-start-up-screens)).
