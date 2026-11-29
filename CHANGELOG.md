@@ -128,3 +128,7 @@ each. This copy makes no version tags yet, so the list is one section.
   (`tell`, the board's chat) as later instructions that win over the description, so a task whose scope you narrowed
   is no longer failed for what it was told to leave out.
   ([#42](https://github.com/jbutton/herdr-projects-legacy/pull/42))
+- A Claude reviewer, and the attempts' picker on Claude, start without your own MCP servers (`--strict-mcp-config`):
+  they only read, and the servers' tool lists could fill the reviewer's context before it read a file. The working
+  agent keeps them. (From upstream Shepherdr #1269.)
+  ([#45](https://github.com/jbutton/herdr-projects-legacy/pull/45))
