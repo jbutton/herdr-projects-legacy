@@ -11,6 +11,8 @@ use sw::store::reviews::{review_history, review_round};
 
 /// A command Claude Code runs in the background, at work until it ends (upstream SHEP-148).
 mod shells;
+/// A Monitor Claude Code watches with, at work until its command ends, it expires or it is stopped (upstream #1389).
+mod monitors;
 
 fn work() -> Value { json!({ "files": { "f.txt": "v1\n" }, "commit": "v1", "note": "Did v1." }) }
 fn verdict() -> Value { json!({ "meets": true, "findings": [], "text": "Looks right." }) }
