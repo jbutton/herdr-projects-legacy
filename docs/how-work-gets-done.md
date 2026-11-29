@@ -223,6 +223,8 @@ When the agent's turn ends, the board:
    - A reviewer whose turn its provider cut off is retried by the board ([a turn cut off by the provider](provider-errors.md)).
    - It starts with your own hooks off, and is not started at all when its program says it is signed out here
      ([the reviewer's own start-up screens](#the-reviewers-own-start-up-screens)).
+   - A Claude reviewer starts without your own MCP servers (`--strict-mcp-config`): it only reads, and their tool
+     lists could fill its context before it read a file. The working agent keeps them.
    - The board decides from the findings ([the gate](gate.md)). A review that fails goes straight back to the agent.
    - The row says the result and a tally (`Pass · 2 minor`). Its `R#2` tag says which review it was and, by its colour,
      how it went. The task panel has its summary, and every earlier review of the task.

@@ -19,6 +19,8 @@ mod skills_more;
 mod codex_trust;
 /// A Codex reviewer never held by Codex's own hooks dialog or sign-in page (upstream #798, #745).
 mod codex_reviewer;
+/// A reviewer starts without your own MCP servers (upstream Shepherdr #1269).
+mod reviewer_mcp;
 /// pi's saved conversations, looked for only where pi keeps the agent's folder's (#393).
 mod pi_sessions;
 /// Codex's saved conversations, looked for only in the day folder their id names.
