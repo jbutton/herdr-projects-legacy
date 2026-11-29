@@ -136,6 +136,7 @@ pub fn tick_once(socket: &str, watch: bool) -> Option<Vec<Obj>> {
         // A run at its time limit is stopped; a raised limit carries on (limits/tick.rs).
         crate::limits::tick::limits_tick(&every, now(), Some(&|id: &str| { let _ = crate::actions::limits::carry_on(id, true); }));
         crate::stop_hold::hold_tick(&every, now()); // a stopped agent still at work a minute on is ended (stop_hold.rs)
+        crate::finish::helpers_due::due_tick(&every, now()); // a turn held by a Monitor is looked at again at its timeout (finish/helpers_due.rs)
         crate::usage::tick::usage_tick(&every, now()); // each agent's usage window read; extra usage marked, and stopped where the task says (usage/)
         crate::autopilot::tick::autopilot_tick(socket, now()); // coordinators on autopilot woken (autopilot/tick.rs)
         for co in crate::coordinator::state::all(socket) { crate::coordinator::pump::tick(&co); crate::coordinator::sidebar::tell_sidebar(&co); }

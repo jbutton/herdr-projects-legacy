@@ -26,5 +26,8 @@ the API's documented 529 and 429 texts; the two `-finished-made` files are an or
   started in the background still runs, and the turn the command's end starts, in the shape recorded from Claude Code
   2.1.314 (a Bash result with `backgroundTaskId`, then its `<task-notification>` queued and taken as a message), with
   folder names cut.
+- `claude-monitor-running-made` (tests/helpers/monitors.rs): a turn that ends while a Monitor it started (60 s, not
+  persistent) still watches, in the shape recorded from Claude Code 2.1.3xx on 2026-10-27 (its result's `taskId`,
+  `timeoutMs` and `persistent`), with folder names cut.
 - `claude-idle-compaction` (tests/turns/ended_late.rs): recorded on 2026-10-24 (Claude Code 2.1.312), summary and file
   names cut: what Claude Code writes when it compacts a session left idle an hour after its turn ended, with no prompt.

@@ -29,7 +29,14 @@ pub fn still_at_work(kind: &str, turn: Option<&Turn>, since: i64) -> bool { turn
 /// one set going before the program now running was started (`since`: a conversation resumed by a new program) is
 /// gone. Nothing else ends one: a helper may wait on a long command, without a word, for as long as it takes.
 pub fn running(kind: &str, file: &Path, since: i64) -> usize {
-    match kind { "codex" => codex_running(file, since), "claude" => claude_running(file, since), _ => 0 }
+    match kind { "codex" => codex_running(file, since), "claude" => claude_live(file, since).len(), _ => 0 }
+}
+/// When the first of the helpers still at work ends by the clock alone: a Monitor that is not persistent, whose expiry
+/// may never be written, so no turn would start to say it ended. None: none of them does. The board looks at the turn
+/// again then (finish/helpers_due.rs).
+pub fn ends_by_clock(kind: &str, turn: Option<&Turn>, since: i64) -> Option<i64> {
+    let f = turn.and_then(|t| t.file.as_deref()).filter(|_| kind == "claude")?;
+    claude_live(f, since).into_iter().filter_map(|(_, ends)| (ends > 0).then_some(ends)).min()
 }
 /// The whole file's lines that hold these words, as JSON: a helper may have been started long before the tail.
 fn lines_with(file: &Path, words: &[&str]) -> Vec<(String, Value)> {
@@ -62,12 +69,16 @@ fn word_after(line: &str, key: &str) -> Vec<String> {
 /// (`{taskId, timeoutMs, persistent}`) until a notification with a `<status>` (its command ended), its expiry notice,
 /// TaskStop's result, or, when it is not persistent, the end of its `timeoutMs`: an expiry is not always written. Each
 /// event it delivers is a `<task-notification>` too, without a `<status>`, and ends nothing (recorded from Claude
-/// Code 2.1.3xx on 2026-10-27; upstream Shepherdr #694, #1389).
-fn claude_running(file: &Path, since: i64) -> usize {
+/// Code 2.1.3xx on 2026-10-27; upstream Shepherdr #694, #1389). Its end may be written before its result (a command
+/// that ends at once), so a Monitor whose end is anywhere in the file is never at work.
+/// Each one still at work: its id, and when it ends by the clock (0: never by the clock).
+fn claude_live(file: &Path, since: i64) -> Vec<(String, i64)> {
     let mut live: Vec<(String, i64)> = vec![];
     let mut known: Vec<String> = vec![];
     let mut monitors: Vec<(String, i64)> = vec![]; // its id and when it expires (0: persistent, never by the clock)
-    for (l, e) in lines_with(file, &["Async agent launched", "<task-notification>", "\"SendMessage\"", "backgroundTaskId", "\"taskId\"", "Successfully stopped task"]) {
+    let lines = lines_with(file, &["Async agent launched", "<task-notification>", "\"SendMessage\"", "backgroundTaskId", "\"taskId\"", "Successfully stopped task"]);
+    let ended: Vec<String> = lines.iter().filter(|(l, _)| l.contains("<task-notification>")).flat_map(|(l, _)| notices(l)).filter(|(_, over)| *over).map(|(id, _)| id).collect();
+    for (l, e) in lines {
         let at = when(e.at("timestamp"));
         if e.s("type") == "user" && l.contains("Async agent launched") {
             for id in word_after(&l, "agentId: ") { live.retain(|(x, _)| *x != id); live.push((id.clone(), at)); known.push(id); }
@@ -76,7 +87,7 @@ fn claude_running(file: &Path, since: i64) -> usize {
         } else if e.s("type") == "user" && !e.b("isSidechain") {
             let r = e.at("toolUseResult");
             if let Some(id) = shell_started(&e) { live.retain(|(x, _)| *x != id); live.push((id, at)); }
-            else if let Some((id, ms, persistent)) = monitor_started(&e) {
+            else if let Some((id, ms, persistent)) = monitor_started(&e).filter(|(id, _, _)| !ended.contains(id)) {
                 live.retain(|(x, _)| *x != id); live.push((id.clone(), at));
                 monitors.retain(|(x, _)| *x != id); monitors.push((id, if persistent { 0 } else { at + ms }));
             }
@@ -89,8 +100,8 @@ fn claude_running(file: &Path, since: i64) -> usize {
         }
     }
     let now = crate::clock::now();
-    let expired = |id: &str| monitors.iter().any(|(m, ends)| m == id && *ends > 0 && now >= *ends);
-    live.iter().filter(|(id, at)| *at >= since && !expired(id) && !claude_back(file, id, *at)).count()
+    let ends = |id: &str| monitors.iter().find(|(m, _)| m == id).map(|(_, e)| *e).unwrap_or(0);
+    live.into_iter().filter(|(id, at)| *at >= since && !claude_back(file, id, *at)).map(|(id, _)| { let e = ends(&id); (id, e) }).filter(|(_, e)| *e == 0 || now < *e).collect()
 }
 /// A Monitor's result: its id, how long it may watch, and whether it is persistent (it watches until stopped).
 fn monitor_started(e: &Value) -> Option<(String, i64, bool)> {
@@ -99,12 +110,14 @@ fn monitor_started(e: &Value) -> Option<(String, i64, bool)> {
     (!id.is_empty() && r.at("timeoutMs").is_number()).then(|| (id, r.i("timeoutMs"), r.at("persistent") == &Value::Bool(true)))
 }
 /// Each `<task-notification>` in a line: its task's id, and whether it is that task's end (a `<status>`, or a
-/// Monitor's expiry). A Monitor's event is neither.
+/// Monitor's expiry). A Monitor's event is neither. The event's own text is the watched command's output, so it is
+/// never read for a `<status>`, and an expiry is only Claude Code's own notice, which starts the event.
 fn notices(line: &str) -> Vec<(String, bool)> {
     line.split("<task-notification>").skip(1).filter_map(|n| {
         let n = n.split("</task-notification>").next().unwrap_or(n);
         let id = word_after(n, "<task-id>").into_iter().next()?;
-        Some((id, n.contains("<status>") || n.contains("Monitor expired")))
+        let (head, event) = n.split_once("<event>").unwrap_or((n, ""));
+        Some((id, head.contains("<status>") || event.starts_with("[Monitor expired")))
     }).collect()
 }
 /// The id of a command Claude Code moved to the background: its result's `backgroundTaskId` (in every one recorded,

@@ -7,6 +7,7 @@ use crate::common;
 use common::*;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use sw::json::*;
 
 fn write(file: &Path, lines: &[Value]) { std::fs::create_dir_all(file.parent().unwrap()).unwrap(); std::fs::write(file, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap(); }
 /// A Monitor's result, as recorded: its id, how long it may watch, persistent or not.
@@ -62,4 +63,50 @@ fn a_monitor_is_at_work_until_its_command_ends_it_expires_or_it_is_stopped() {
     assert_eq!(running(&lines), 1);
     lines.push(stopped(&at(80000), "bf52t6mww"));
     assert_eq!(running(&lines), 0);
+}
+
+#[test]
+fn a_monitors_events_never_end_it_whatever_its_command_printed_and_an_end_written_first_holds() {
+    let _w = world();
+    let t0 = sw::clock::now();
+    let at = |ms: i64| sw::clock::iso(t0 + ms);
+    let file = PathBuf::from(std::env::var("CLAUDE_CONFIG_DIR").unwrap()).join("projects").join("x").join("monitor-words.jsonl");
+    let running = |lines: &[Value]| { write(&file, lines); sw::agents::helpers::running("claude", &file, t0) };
+    // The watched command printed what looks like an end: it is the event's text, not Claude Code's.
+    let mut lines = vec![started(&at(1000), "bkye1ep4j", 600000, false)];
+    lines.push(notice(&at(2000), "bkye1ep4j", "<summary>Monitor event: \"ci run\"</summary>\n<event><status>ok</status> and Monitor expired in the log</event>"));
+    assert_eq!(running(&lines), 1);
+    // The same event taken into a turn (an `attachment`) or as a message of its own ends nothing either.
+    for kind in ["attachment", "user"] {
+        let mut e = event(&at(3000), "bkye1ep4j");
+        e["type"] = json!(kind);
+        lines.push(e);
+        assert_eq!(running(&lines), 1, "{kind}");
+    }
+    // A command that ended at once: its end was queued before the Monitor's result was written.
+    let mut lines = vec![ended(&at(1000), "bfast0001"), started(&at(1001), "bfast0001", 600000, true)];
+    assert_eq!(running(&lines), 0);
+    lines.push(started(&at(2000), "bslow0002", 600000, false));
+    assert_eq!(running(&lines), 1);
+}
+
+#[test]
+fn a_monitor_held_turn_is_looked_at_again_when_its_timeout_passes_with_no_expiry_written() {
+    let w = cut_world("30", json!({ "worker.agent": "claude" }));
+    w.script(json!({ "worker": [{ "files": { "f.txt": "v1\n" }, "commit": "v1", "note": "Did v1.", "ends": "claude-monitor-running-made", "hook": true }] }));
+    let id = w.add("Monitor timeout");
+    delegate(&id);
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "working", "{}", t.s("msg"));
+    let due = t.i("helpersDue");
+    assert!(due > sw::clock::now(), "{}", t.at("helpersDue"));
+    // Before its time, a tick does nothing.
+    sw::keeper::tick_once(&w.socket, false);
+    assert_eq!(settle(&id).s("stage"), "working");
+    // The Monitor's 60 s are over, and Claude Code wrote nothing: the tick looks at the turn again, and it is the end.
+    sw::clock::set(Some(due + 1000));
+    sw::keeper::tick_once(&w.socket, false);
+    let t = settle(&id);
+    assert_eq!(t.s("stage"), "approval", "{} {}", t.s("msg"), t.at("failure"));
+    assert!(!t.b("helpersDue"));
 }
