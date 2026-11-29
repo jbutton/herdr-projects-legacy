@@ -58,18 +58,28 @@ fn word_after(line: &str, key: &str) -> Vec<String> {
 /// (completed, failed or killed), or until TaskStop's result: a stopped one gets no notification (Claude Code 2.1.308 to
 /// 2.1.322). Before, a turn that ended while one ran was taken for the end, and the check and the review ran while it
 /// still did (upstream Shepherdr SHEP-148).
+/// A Monitor (a command whose output lines come back as events) is at work the same way, from its result
+/// (`{taskId, timeoutMs, persistent}`) until a notification with a `<status>` (its command ended), its expiry notice,
+/// TaskStop's result, or, when it is not persistent, the end of its `timeoutMs`: an expiry is not always written. Each
+/// event it delivers is a `<task-notification>` too, without a `<status>`, and ends nothing (recorded from Claude
+/// Code 2.1.3xx on 2026-10-27; upstream Shepherdr #694, #1389).
 fn claude_running(file: &Path, since: i64) -> usize {
     let mut live: Vec<(String, i64)> = vec![];
     let mut known: Vec<String> = vec![];
-    for (l, e) in lines_with(file, &["Async agent launched", "<task-notification>", "\"SendMessage\"", "backgroundTaskId", "Successfully stopped task"]) {
+    let mut monitors: Vec<(String, i64)> = vec![]; // its id and when it expires (0: persistent, never by the clock)
+    for (l, e) in lines_with(file, &["Async agent launched", "<task-notification>", "\"SendMessage\"", "backgroundTaskId", "\"taskId\"", "Successfully stopped task"]) {
         let at = when(e.at("timestamp"));
         if e.s("type") == "user" && l.contains("Async agent launched") {
             for id in word_after(&l, "agentId: ") { live.retain(|(x, _)| *x != id); live.push((id.clone(), at)); known.push(id); }
         } else if ["user", "attachment", "queue-operation"].contains(&e.s("type")) && l.contains("<task-notification>") {
-            for id in word_after(&l, "<task-id>") { live.retain(|(x, _)| *x != id); }
+            for (id, over) in notices(&l) { if over || !monitors.iter().any(|(m, _)| *m == id) { live.retain(|(x, _)| *x != id); } }
         } else if e.s("type") == "user" && !e.b("isSidechain") {
             let r = e.at("toolUseResult");
             if let Some(id) = shell_started(&e) { live.retain(|(x, _)| *x != id); live.push((id, at)); }
+            else if let Some((id, ms, persistent)) = monitor_started(&e) {
+                live.retain(|(x, _)| *x != id); live.push((id.clone(), at));
+                monitors.retain(|(x, _)| *x != id); monitors.push((id, if persistent { 0 } else { at + ms }));
+            }
             else if r.b("task_id") && r.s("message").to_lowercase().contains("stopped") { let id = r.t("task_id"); live.retain(|(x, _)| *x != id); }
         } else if e.s("type") == "assistant" {
             for c in e.at("message").arr("content") {
@@ -78,7 +88,24 @@ fn claude_running(file: &Path, since: i64) -> usize {
             }
         }
     }
-    live.iter().filter(|(id, at)| *at >= since && !claude_back(file, id, *at)).count()
+    let now = crate::clock::now();
+    let expired = |id: &str| monitors.iter().any(|(m, ends)| m == id && *ends > 0 && now >= *ends);
+    live.iter().filter(|(id, at)| *at >= since && !expired(id) && !claude_back(file, id, *at)).count()
+}
+/// A Monitor's result: its id, how long it may watch, and whether it is persistent (it watches until stopped).
+fn monitor_started(e: &Value) -> Option<(String, i64, bool)> {
+    let r = e.at("toolUseResult");
+    let id = r.t("taskId");
+    (!id.is_empty() && r.at("timeoutMs").is_number()).then(|| (id, r.i("timeoutMs"), r.at("persistent") == &Value::Bool(true)))
+}
+/// Each `<task-notification>` in a line: its task's id, and whether it is that task's end (a `<status>`, or a
+/// Monitor's expiry). A Monitor's event is neither.
+fn notices(line: &str) -> Vec<(String, bool)> {
+    line.split("<task-notification>").skip(1).filter_map(|n| {
+        let n = n.split("</task-notification>").next().unwrap_or(n);
+        let id = word_after(n, "<task-id>").into_iter().next()?;
+        Some((id, n.contains("<status>") || n.contains("Monitor expired")))
+    }).collect()
 }
 /// The id of a command Claude Code moved to the background: its result's `backgroundTaskId` (in every one recorded,
 /// 2.1.308 to 2.1.322). Never the words of the result: a foreground command's own output may begin with them, and no
