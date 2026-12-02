@@ -1,7 +1,7 @@
 //! A conversation's text as the lines of a box: each thing said under a line that names who said it, wrapped to the
 //! box, with markdown read as text (a list item's next lines stand under its words, code keeps its lines, the marks
 //! of a headline, of bold and of a code block are left out). A picture's chip in what was sent (`[Image 1]`) is in the
-//! accent, as in the box.
+//! accent, as in the box, and the word of a coordinator's decision mark in red (chat_decision.rs).
 use super::talk::Part;
 use crate::shown::ink::{Ink, Inked};
 
@@ -57,7 +57,13 @@ pub fn part_lines(parts: &[Part], width: usize, paint: &dyn Fn(bool, Inked, &Par
         // theirs grey (view/chat.rs), and its edge names them. A reviewer, autopilot and the board are named.
         let own = (!p.sent && !p.raw && p.tone.is_empty() && p.by != "Reviewer") || p.by == "You";
         if !p.by.is_empty() && !own { for l in wrap(&format!("{}:", clean(&p.by)), width, "", "") { lines.push(paint(true, l, p)); } }
-        for l in prose_lines(&p.text, width, p.raw) { let l = paint(false, l, p); lines.push(if p.sent { chips(l) } else { l }); }
+        // A coordinator's first line with words may ask you for a decision: its mark's word in red (chat_decision.rs).
+        let mut first = p.coord && !p.raw;
+        for l in prose_lines(&p.text, width, p.raw) {
+            let mut l = paint(false, l, p);
+            if first && !l.text().trim().is_empty() { first = false; l = super::chat_decision::inked(l); }
+            lines.push(if p.sent { chips(l) } else { l });
+        }
     }
     (lines, starts)
 }

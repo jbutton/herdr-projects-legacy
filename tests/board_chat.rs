@@ -7,6 +7,8 @@ use common::*;
 use serde_json::json;
 use sw::board::keys::key_name;
 
+/// A coordinator's question for a decision: the word `decision` red and bold, its row asking you.
+mod decision;
 /// Skills in the text box: typing `/` lists those of whoever the chat talks to.
 mod skills;
 

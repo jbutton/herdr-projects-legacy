@@ -8,9 +8,10 @@ use crate::board::textbox::images::labelled;
 use crate::json::*;
 use crate::shown::words::brief;
 
-/// One thing said: whose words (`by`: "" for a note of the board's own), the words, and what kind.
+/// One thing said: whose words (`by`: "" for a note of the board's own), the words, and what kind. `coord`: a
+/// coordinator's own words, whose first line may ask you for a decision (chat_decision.rs).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Part { pub by: String, pub text: String, pub mine: bool, pub sent: bool, pub raw: bool, pub note: String, pub tone: String, pub whole: String }
+pub struct Part { pub by: String, pub text: String, pub mine: bool, pub sent: bool, pub raw: bool, pub note: String, pub tone: String, pub whole: String, pub coord: bool }
 #[derive(Clone, Debug, Default)]
 pub struct Talk { pub who: String, pub name: String, pub parts: Vec<Part>, pub dialog: bool, pub raw: bool }
 /// Who typed what was sent to the program, by the name the chat gives them; as the Coordinator's chat has it, your own
@@ -82,8 +83,8 @@ pub fn coord_talk(v: &crate::coordinator::look::Look, screen: &str) -> (Vec<Part
     // An autopilot wake is no words of yours: it stands under its own name, as the board's words do, and says only why
     // it woke (autopilot/wake.rs).
     let mut parts: Vec<Part> = v.talk.iter().map(|m| if m.you && crate::autopilot::wake::is_wake(&m.text) { Part { by: "Autopilot".into(), text: sent(&crate::autopilot::wake::said(&m.text)), whole: m.text.clone(), sent: true, ..Default::default() } }
-        else if m.you { Part { by: "You".into(), text: sent(&m.text), whole: m.text.clone(), sent: true, ..Default::default() } } else { Part { by: "Coordinator".into(), text: m.text.clone(), ..Default::default() } }).collect();
-    if !parts.iter().any(|p| !p.sent) && !v.said.is_empty() { parts.push(Part { by: "Coordinator".into(), text: v.said.clone(), ..Default::default() }); }
+        else if m.you { Part { by: "You".into(), text: sent(&m.text), whole: m.text.clone(), sent: true, ..Default::default() } } else { Part { by: "Coordinator".into(), text: m.text.clone(), coord: true, ..Default::default() } }).collect();
+    if !parts.iter().any(|p| !p.sent) && !v.said.is_empty() { parts.push(Part { by: "Coordinator".into(), text: v.said.clone(), coord: true, ..Default::default() }); }
     // A program whose conversation cannot be read: the words on its screen.
     if !v.readable && v.status.is_some() { let raw = !screen.is_empty(); return (if raw { vec![Part { by: "Coordinator, on its screen now".into(), text: screen.into(), raw: true, ..Default::default() }] } else { vec![] }, raw, false, false); }
     if v.state == "blocked" { parts.push(Part { note: "dialog".into(), tone: "yellow".into(), text: format!("The Coordinator shows a dialog on its screen that waits for your answer: it is in herdr's tab \"{}\".", crate::coordinator::place::COORDINATOR_TAB), ..Default::default() }); return (parts, false, false, true); }

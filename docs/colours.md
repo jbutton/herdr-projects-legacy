@@ -203,7 +203,8 @@ UI's strong text, theirs its dim text.
 
 The text box's edge takes the status colour of whoever it talks to, as their mark has it; its ladder already says who
 ([machine and project coordinators](machine-and-project-coordinators.md#the-chat-box-names-who-it-talks-to)). Inside it,
-your words are in the base colour you type in, theirs grey.
+your words are in the base colour you type in, theirs grey; only the word `decision` that starts a coordinator's question
+for you is red and bold ([when it asks you](coordinator.md#when-it-asks-you)).
 
 | Who the box talks to | Colour of its edge |
 |---|---|

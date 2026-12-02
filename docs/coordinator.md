@@ -75,8 +75,15 @@ and started an agent on it". The commands answer in the same words ([roles and c
 
 ## When it asks you
 
-A decision it needs from you is the first line of its message: `decision` as a coloured tag, then the question in
-bold, before any drafts or details. A long answer no longer hides the question at the bottom.
+A decision it needs from you is the first line of its message: a red circle, `decision` as a tag, then the question in
+bold, before any drafts or details (``🔴 `decision` **Post the 5 replies?**``). A long answer no longer hides the question
+at the bottom, and the circle shows red in its own pane in any terminal, whatever the agent's theme.
+
+- In the chat at the bottom of the board, the word `decision` on that first line is red and bold, in every theme; the
+  rest of the line looks as it did. A message that starts with `decision` and no circle (from before the circle) reads
+  the same.
+- Its row shows `?`, as when it ends on a question, and the chat box's edge turns red: it waits for you. Any
+  coordinator's: this machine's, a project's, another machine's.
 
 ## Going into it
 

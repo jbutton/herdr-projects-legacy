@@ -66,6 +66,8 @@ fn a_program_the_board_does_not_know_gets_agents_md_your_own_notes_in_the_file_a
     let home = state::home(&w.socket);
     let file = |name: &str| read(&home.join(name));
     let text = rules("/x/bin/herdr-projects");
+    // a decision it needs from the human: its first line, a red circle, the word as inline code, the question in bold
+    assert!(text.contains("make it the first line of your message: a red circle, the word decision as inline code, then the question in bold (🔴 `decision` **Post the 5 replies?**), before any drafts or details."), "{text}");
     std::fs::write(home.join("AGENTS.md"), "# Mine\nAlways answer in Swedish.\n").unwrap();
     let (path, reads) = write_rules(&home, "amp", &text).unwrap();
     assert_eq!(path, home.join("AGENTS.md")); assert!(!reads, "a kind not known to read it by itself: one line points at it");
