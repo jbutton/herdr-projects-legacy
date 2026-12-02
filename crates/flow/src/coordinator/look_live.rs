@@ -14,10 +14,13 @@ impl Look {
         self.asks = self.asking();
         self
     }
-    /// What it waits for you for: a dialog on its screen, or a question it ended on (its last words, yours since none).
+    /// What it waits for you for: a dialog on its screen, or a question in its last words (yours since none): the
+    /// decision its first line asks for (decision.rs, with the red circle or without), or a question it ended on.
     pub fn asking(&self) -> String {
         if self.state == "blocked" { return "wants your OK".into(); }
         if self.state != "idle" || !self.error.is_empty() { return String::new(); }
-        match self.talk.last() { Some(m) if !m.you && m.text.trim_end().ends_with('?') => last_line(&m.text), _ => String::new() }
+        let Some(m) = self.talk.last().filter(|m| !m.you) else { return String::new() };
+        if let Some(q) = super::decision::question(&m.text) { return q.chars().take(300).collect(); }
+        if m.text.trim_end().ends_with('?') { last_line(&m.text) } else { String::new() }
     }
 }

@@ -136,3 +136,7 @@ each. This copy makes no version tags yet, so the list is one section.
   they only read, and the servers' tool lists could fill the reviewer's context before it read a file. The working
   agent keeps them. (From upstream Shepherdr #1269.)
   ([#45](https://github.com/jbutton/herdr-projects-legacy/pull/45))
+- A decision the coordinator needs from you now starts with a red circle (``🔴 `decision` **Post the 5 replies?**``),
+  red in its own pane whatever the terminal's theme. In the board's chat the word `decision` is red and bold in every
+  theme, with the circle or without, and the coordinator's row shows `?` for it even when the message goes on after
+  the question. ([#47](https://github.com/jbutton/herdr-projects-legacy/pull/47))
