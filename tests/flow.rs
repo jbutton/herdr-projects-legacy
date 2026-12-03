@@ -84,6 +84,8 @@ fn the_finish_line_checks_reviews_waits_for_approval_and_approve_merges_and_clea
     assert_eq!(t.i("reviewRounds"), 0, "only minor findings: no other round");
     assert_eq!(t.s("reviewedHead"), git(std::path::Path::new(t.s("worktree")), &["rev-parse", "HEAD"]));
     assert_eq!(git(std::path::Path::new(t.s("worktree")), &["status", "--porcelain"]), "", "leftovers were committed");
+    // with the task's title alone: the repo's history never names the board's task
+    assert_eq!(git(std::path::Path::new(t.s("worktree")), &["log", "-1", "--format=%B"]), "Add a greeting");
     assert!(t.s("msg").starts_with("Approve to merge? Review: Pass · 1 minor. Added the greeting."), "{}", t.s("msg"));
     let r = row(&id);
     assert_eq!((r.s("state"), r.s("kind")), ("blocked", "permission"));
@@ -101,7 +103,7 @@ fn the_finish_line_checks_reviews_waits_for_approval_and_approve_merges_and_clea
     assert_eq!(t.s("stage"), "done", "{}", t.at("failure"));
     assert_eq!(t.s("msg"), "Merged into main.");
     assert_eq!(read(&w.root.join("hello.txt")), "hello\n");
-    assert!(git(&w.root, &["log", "-1", "--format=%B"]).contains("Add a greeting\n\nTask: PRJ-1 (proj/1)"));
+    assert_eq!(git(&w.root, &["log", "-1", "--format=%B"]), "Add a greeting", "the landing commit says the title and nothing about the board");
     assert_eq!(git(&w.root, &["branch", "--list", "work/*"]), "");
     assert_eq!(w.state().arr("workspaces").iter().filter(|x| x.at("worktree").b("is_linked_worktree")).count(), 0);
     assert_eq!(row(&id).s("state"), "done");
@@ -132,7 +134,7 @@ fn what_a_passing_check_writes_into_a_file_in_git_is_committed_with_the_work() {
     let t = task(&id);
     let tree = std::path::Path::new(t.s("worktree"));
     assert_eq!(git(tree, &["show", "HEAD:table.txt"]), "made");
-    assert_eq!(git(tree, &["log", "-1", "--format=%s"]), "Written by the check");
+    assert_eq!(git(tree, &["log", "-1", "--format=%B"]), "Written by the check");
     assert_eq!(t.s("reviewedHead"), git(tree, &["rev-parse", "HEAD"]));
     assert_eq!(git(tree, &["status", "--porcelain"]), "");
 }

@@ -92,7 +92,10 @@ Everything that names a task in words uses the short form, the same everywhere:
 | a command's answer and its error (`describe`, `delegate`, `archive`, …) | `HSW-134: updated (description)` |
 | the board's messages, also what a command answered through the board | `HSW-135: restored` |
 | what a task's agent is told about its own task | `its id on the work board is herdr-projects/134; the human also calls it HSW-134, and every command takes that name too` |
-| a pull request's body, and the commit the board makes | `Task: HSW-134 (herdr-projects/134)` |
+
+Nothing the board writes into a repo names the task, neither the short form nor the id: a pull request's title and body,
+and the commits it makes, say the task's title and the agent's closing note, for the repo's own reviewers
+([the finish line](how-work-gets-done.md#the-finish-line)).
 
 The id itself is kept where a program reads it, since it is the task's real name and the one that never changes:
 `--json`, branch names, folders and paths (an id inside a path is never rewritten), and the commands an agent is given to

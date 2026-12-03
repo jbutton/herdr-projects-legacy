@@ -130,7 +130,10 @@ fn a_pull_request_the_board_opens_closes_the_issues_of_merge_closes_by_its_body(
     let id = sw::actions::filing::add(&w.root, "Fix it", sw::actions::filing::AddOpts { settings: vec![("merge.closes".into(), json!("12, 13"))], ..Default::default() }).unwrap().t("id");
     delegate(&id);
     assert_eq!(settle(&id).s("stage"), "approval");
-    assert!(gh_log(&w).contains("Task: PRJ-1 (proj/1)\n\nCloses #12\nCloses #13 --base main"), "{}", gh_log(&w));
+    // its body is the closing note and the issues' lines, for the repo's reviewers: nothing names the board's task
+    let create = w.gh.log.borrow().iter().find(|l| l.starts_with("pr create")).cloned().unwrap_or_default();
+    assert!(create.contains(" --title Fix it --body Did v1.\n\nCloses #12\nCloses #13 --base main"), "{create}");
+    assert!(!create.contains("Task:") && !create.contains("PRJ-1") && !create.contains("proj/1"), "{create}");
     finish_line::approve(&id, None, false).unwrap();
     let t = settle(&id);
     assert_eq!(t.s("stage"), "done", "{}", t.at("failure"));
