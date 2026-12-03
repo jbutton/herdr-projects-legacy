@@ -4,8 +4,7 @@
 //! and the wake does not make it its own: it may read it, never tell, retry or approve it. A question wakes once, and
 //! once more each time its agent ends a turn while the task still asks, when herdr saw it go to work again after the
 //! question was reported (it carried on by itself, as after a usage limit's reset).
-use super::care::{added_by, may_look_after};
-use super::record::task_rec;
+use super::care::added_in_your_turn;
 use crate::coordinator::co::Co;
 use crate::json::*;
 
@@ -14,7 +13,7 @@ const MARK: &str = "stuck:asks";
 pub fn asks(t: &Obj) -> bool { !t.b("archivedAt") && t.s("stage") == "asks" && t.s("kind") == "question" }
 /// A task it added in a turn of yours whose agent asks: not one it may look after, nor one left to you.
 pub fn of_your_turn(co: &Co, ap: &Obj, t: &Obj) -> bool {
-    asks(t) && added_by(co, t) && !may_look_after(ap, t) && !task_rec(ap, t.s("id")).is_some_and(|r| r.b("left"))
+    asks(t) && added_in_your_turn(co, ap, t)
 }
 /// When its agent ended a turn after herdr saw it go to work again (from rest, or past a dialog such as a usage limit's)
 /// after the question it reported, as long as the task still asks that question; 0 if it did not. Only a new stretch of

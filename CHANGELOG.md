@@ -124,6 +124,11 @@ each. This copy makes no version tags yet, so the list is one section.
   usage limit's reset) ends a turn still asking it. Such a task stays yours: autopilot may read it, never answer,
   retry or approve it.
   ([#41](https://github.com/jbutton/herdr-projects-legacy/pull/41))
+- A coordinator on autopilot also wakes when a board review ends in a way it cannot settle by itself: a review that
+  timed out or ended with another error (`HSW-84 review timed out`), and one that passed while autopilot may not say
+  yes, as under `merge.by none` (`HSW-84 passed review, waits for your word`). For its own tasks and for those it
+  added while you chatted with it, where it is news for you and gives it no rights; each review wakes it once.
+  ([#49](https://github.com/jbutton/herdr-projects-legacy/pull/49))
 - The reviewer, of the work and of a plan, now reads what you or a coordinator told the task after its description
   (`tell`, the board's chat) as later instructions that win over the description, so a task whose scope you narrowed
   is no longer failed for what it was told to leave out.

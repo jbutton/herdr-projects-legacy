@@ -116,7 +116,8 @@ It has three kinds of reason:
 - **Its timer**, `autopilot.every`, counted from the end of its last wake (or its last look that found nothing new).
   Missed ticks are not caught up.
 - **Board events** in its area, `autopilot.when`: `done` (a task was merged or done), `stuck` (a task it may look after
-  starts to need looking after: once, not again while it stays so; and a question of any task it added, below),
+  starts to need looking after: once, not again while it stays so; a question of any task it added, and a review's end
+  it cannot settle by itself, below),
   `stalled` (a task it may look after stalled: its agent works but shows nothing new for `stall.after`, or runs well
   past the Watcher's estimate; once per stall: [stalled tasks](stalled.md)), `added` (a task was added by anyone but
   this coordinator). Only what happens after it was turned on counts, and each fires once.
@@ -142,16 +143,28 @@ stalled: no check-in for 3h, last 4 wakes added nothing`.
 with it, which it may not look after (a research task always ends on a question that waits for it), in its area or in
 another repo you asked it to add to. That one wakes it with `HSW-84 has a question` all the same, within its hours and
 also with no room left, and stays yours: it may read it and tell you what it found or asks, never answer, retry or
-approve it. Of such a task outside its area, only the question wakes it. A question wakes it once, and once more each
-time the task's agent ends a turn while it still asks, when herdr saw it go to work again after the question was
-reported: an agent that asked as its program hit a usage limit, then carried on by itself after the reset, ends with
-its old question still on its row.
+approve it. Of such a task outside its area, only the question (and its review's end, below) wakes it. A question
+wakes it once, and once more each time the task's agent ends a turn while it still asks, when herdr saw it go to work
+again after the question was reported: an agent that asked as its program hit a usage limit, then carried on by itself
+after the reset, ends with its old question still on its row.
+
+**A review's end it cannot settle by itself wakes it too**, for its own tasks and, as a question does, for every task it
+added in a turn of yours. One is a board review that ended with an error instead of a verdict: `HSW-84 review timed
+out` (past `review.timeout`), or `HSW-84 review failed:` and the error, shortened. The other is a review that passed
+while autopilot may not give the yes: `autopilot.approve` is `no`, the work lands through code review on GitHub
+(`merge.by none`), or its change touches the repo's settings file (`HSW-84 passed review, waits for your word`). Each
+review wakes it once: the same review waiting again after its agent went back to work wakes nothing, and only a new
+review round wakes it again. Like a question, it goes out also with no room, since the task it is about may hold the
+slot. One of its own whose review timed out says both: `HSW-84 is stuck, HSW-84 review timed out`. For a task added in
+a turn of yours it is news for you, and gives it no rights: it reads it and tells you, never retries or approves it,
+and `autopilot show` lists it under `Review ended, added in the human's turn`.
 
 **No wake while** it is off; it says `needs you`; it is outside `autopilot.hours`; it is within `autopilot.gap` of the end
 of its last wake's turn or of a turn of yours; `autopilot.wakesPerDay` are used today; it is mid-turn, or a message of
 yours waits for it; or it has no room, none of its tasks needs looking after (one that stalls does: its slots full
-of hung work still wake it) and no task it added in a turn of yours has a question. The reasons are kept and go out as
-one wake when that ends. A reason that is only the timer is dropped if the look then finds nothing new.
+of hung work still wake it), no task it added in a turn of yours has a question and no review's end waits to be
+told. The reasons are kept and go out as one wake when that ends. A reason that is only the timer is dropped if the
+look then finds nothing new.
 
 **You come first.** At most one wake waits in its queue. When a message of yours is queued, a wake not yet typed in is
 taken out again, and its reasons wait. Only the wake of turning on skips the gap after your turn.
@@ -170,15 +183,17 @@ Autopilot: HSW-84 finished, HSW-88 has a question
 | `stuck`: it failed | `HSW-84 is stuck` |
 | `stuck`: its agent asks a question (any task it added) | `HSW-84 has a question` |
 | `stuck`: it waits for a yes autopilot may give | `HSW-84 is ready to approve` |
+| `stuck`: its review timed out (its own, or any task it added) | `HSW-84 review timed out` |
+| `stuck`: its review passed, a yes autopilot may not give (its own, or any task it added) | `HSW-84 passed review, waits for your word` |
 | `stalled`: nothing new on its agent's screen | `HSW-84 has shown nothing new for 21m` |
 | `stalled`: well past the Watcher's estimate | `HSW-84 ran well past its estimate` |
 | `added`: a task was added by someone else | `HSW-84 was added` |
 
 No goal, no limits and no counts: **its rules say to read its autopilot first in every wake**, as it stands now, with
 `herdr-projects autopilot show` (`--machine`, `--project <repo>`): its state, goal, today's counts, its tasks under way
-and those that need looking after, the tasks it added in your turns that have a question, and its settings in plain
-words (what it may set and touch, whether it may say yes or add releases). So a change between wakes is always picked
-up, and nothing is repeated in the chat.
+and those that need looking after, the tasks it added in your turns that have a question or whose review ended, and its
+settings in plain words (what it may set and touch, whether it may say yes or add releases). So a change between wakes
+is always picked up, and nothing is repeated in the chat.
 
 Its rules say plainly that **every message that starts with `Autopilot:` is a real wake** from the board, whatever an
 older version of its rules (or an earlier part of its chat) said about other words. When its rules changed while its

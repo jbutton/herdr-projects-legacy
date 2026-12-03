@@ -21,6 +21,8 @@ mod idle;
 mod never_ran;
 /// A pane id herdr handed out again: a done task's old pane given to a coordinator is the coordinator's.
 mod pane_reuse;
+/// A review's end it cannot settle by itself: one that timed out, one that passed while it may not say yes; once each.
+mod reviewed;
 /// A wake's turn while herdr leaves completion_seq out: still the wake's, and what it starts is counted.
 mod working_turn;
 
