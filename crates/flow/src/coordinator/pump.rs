@@ -191,11 +191,14 @@ fn run_pump(co: &Co, taken: &mut HashSet<String>) -> Res<()> {
         if blocked { break; } // the tick tries again
         if get(co).map(|c| c.b("error")).unwrap_or(false) { change(co, |c| { c.put("error", ""); true })?; }
         c = get(co).unwrap_or_default();
-        let mut stuck = false;
+        let (mut stuck, mut held) = (false, false);
         for m in c.arr("queue").to_vec() {
             // Asked to stop (or restart, or begin anew) while an earlier message went in: that comes first.
             if get(co).map(|c| c.b("want")).unwrap_or(false) { break; }
             if m.b("autopilot") && crate::autopilot::record::words(co, "coordinator.access") == "ask" { continue; } // it would wait at a permission prompt: the tick takes it back
+            // Words you typed into its box and did not send: a wake would go in as one message with them. It waits, and
+            // the tick tries again (autopilot/half_typed.rs).
+            if m.b("autopilot") && crate::autopilot::half_typed::in_box(&api, c.s("pane")) { held = true; continue; }
             let ag = api.agent_get(c.s("pane")).ok().flatten();
             let run = get(co).map(|c| c.i("startedAt")).unwrap_or(0);
             let seq = ag.as_ref().map(|a| a.at("completion_seq").clone()).unwrap_or(Value::Null);
@@ -253,8 +256,10 @@ fn run_pump(co: &Co, taken: &mut HashSet<String>) -> Res<()> {
             if let Some(work) = api.agent_get(c.s("pane")).ok().flatten().and_then(|a| crate::herdr::turns::working_seq(&a)) {
                 change(co, |c| { if c.s("typedId") != id || !c.at("mark").b("rest") { return false; } c.obj_mut("mark").put("work", work.clone()); true })?;
             }
+            // A wake that went in glued to words typed at the same instant: its turn is yours.
+            if m.b("autopilot") { crate::autopilot::half_typed::check(co); }
         }
-        if stuck { break; }
+        if stuck || held { break; }
     }
     Ok(())
 }

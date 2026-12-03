@@ -140,3 +140,7 @@ each. This copy makes no version tags yet, so the list is one section.
   red in its own pane whatever the terminal's theme. In the board's chat the word `decision` is red and bold in every
   theme, with the circle or without, and the coordinator's row shows `?` for it even when the message goes on after
   the question. ([#47](https://github.com/jbutton/herdr-projects-legacy/pull/47))
+- Autopilot no longer types a wake over words you left unsent in a coordinator's box: the wake waits until the box is
+  empty (the program's own faint suggestion there does not count). A wake that still went in glued to words you typed
+  in that instant is your message, not a wake, so nothing you asked for in it is refused as autopilot's, and the wake's
+  reasons wait for the next one. ([#48](https://github.com/jbutton/herdr-projects-legacy/pull/48))

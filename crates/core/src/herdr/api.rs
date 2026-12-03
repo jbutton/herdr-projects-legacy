@@ -127,6 +127,8 @@ impl Herdr {
         if let Some(n) = lines { a.extend(args(&["--lines", &n.to_string()])); }
         run_raw(self.socket.as_deref(), &a, 30000, "")
     }
+    /// What the pane shows now, with its colours: text drawn faint is a program's own hint, never typed (input_box.rs).
+    pub fn pane_shown(&self, id: &str) -> HRes<String> { run_raw(self.socket.as_deref(), &args(&["pane", "read", id, "--source", "visible", "--format", "ansi"]), 30000, "") }
     pub fn metadata(&self, id: &str, extra: &[String]) -> Option<Value> {
         let mut a = args(&["pane", "report-metadata", id, "--source", "plugin:herdr-projects"]);
         a.extend(extra.iter().cloned());

@@ -38,6 +38,7 @@ fn seen(co: &Co, c: &Obj) -> Option<(bool, Value)> {
 }
 fn mine(m: &Value) -> bool { !m.b("autopilot") }
 pub fn tick(co: &Co, board: &[Obj], now: i64) {
+    super::half_typed::check(co); // a wake glued to words you typed is no wake
     let Some(c) = get(co) else { return };
     let look = seen(co, &c);
     let (approve, retries, when) = (words(co, "autopilot.approve") == "yes", count(co, "autopilot.retries"), words(co, "autopilot.when"));
