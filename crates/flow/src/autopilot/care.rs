@@ -51,6 +51,9 @@ pub fn touches_repo_file(t: &Obj) -> bool {
 }
 /// May it look after this task: one of its own, not left to you.
 pub fn may_look_after(ap: &Obj, t: &Obj) -> bool { task_rec(ap, t.s("id")).map(|r| !r.b("left")).unwrap_or(false) }
+/// A task it added in a turn of yours: not one it may look after, nor one left to you. Its question and its review's
+/// end wake it all the same, as news for you that gives it no rights (asks.rs, reviewed.rs).
+pub fn added_in_your_turn(co: &Co, ap: &Obj, t: &Obj) -> bool { added_by(co, t) && !may_look_after(ap, t) && !task_rec(ap, t.s("id")).is_some_and(|r| r.b("left")) }
 /// Its own tasks that are under way, of those on the board.
 /// A slot taken for an add on another machine that has not answered yet (add.rs) counts too, and so does a task of
 /// another machine it started there while no board hears that machine, until it is seen over.

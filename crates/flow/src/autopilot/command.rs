@@ -46,6 +46,9 @@ fn show(co: &Co) -> (Value, String) {
     // A question of a task it added in a turn of yours: it reads it and tells you, never answers it (asks.rs).
     let theirs: Vec<String> = board.iter().filter(|t| super::asks::of_your_turn(co, &ap, t)).map(|t| tag(t.s("id"))).collect();
     if !theirs.is_empty() { said.push(format!("Has a question, added in the human's turn (read it and tell the human; not yours to answer): {}", theirs.join(", "))); }
+    // The same for a review's end of such a task (reviewed.rs).
+    let ended: Vec<String> = super::reviewed::of_your_turn(co, &ap, &board).into_iter().map(|(id, w)| format!("{} ({w})", tag(&id))).collect();
+    if !ended.is_empty() { said.push(format!("Review ended, added in the human's turn (read it and tell the human; not yours to act on): {}", ended.join(", "))); }
     said.extend(super::shown::settings_of(co).into_iter().map(|(l, x, _)| format!("{l}: {x}")));
     (v, said.join("\n"))
 }
