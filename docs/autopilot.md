@@ -169,6 +169,15 @@ look then finds nothing new.
 **You come first.** At most one wake waits in its queue. When a message of yours is queued, a wake not yet typed in is
 taken out again, and its reasons wait. Only the wake of turning on skips the gap after your turn.
 
+**So do words you are still typing.** Before a wake goes in, the board reads the coordinator's input box. While it
+holds words you typed into its tab and have not sent, the wake waits in the queue and the board looks again a few
+seconds later: typed in then, it would go in as one message with your words. What the program shows in an empty box
+by itself (Claude Code's suggested next prompt, Codex's placeholder) is drawn faint and holds nothing back. Words left
+there for 15 minutes count as an unanswered wake, as a dialog in the way does. If you start typing in the very instant
+a wake goes in and the two still go in as one message (`observe Autopilot: HSW-84 has a question`), that message does
+not start with `Autopilot:`, so its turn is yours, as any message of yours: nothing in it is refused as autopilot's.
+The wake counts as not sent: its reasons wait for the next one, and it counts toward no limit.
+
 **The wake message** always starts with `Autopilot:`, and says only why it woke, in plain words:
 
 ```

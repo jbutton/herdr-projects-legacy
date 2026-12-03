@@ -15,6 +15,8 @@ use sw::store::settings::places::yours;
 mod added_by;
 /// `has a question` for every task it added: one added in your turn wakes it once, an agent that went on wakes it again.
 mod asks;
+/// Words you typed into its box and did not send: a wake waits for them, and one glued to them is no wake.
+mod half_typed;
 /// Idle with room: its timer wakes it all the same, backs off after wakes that added nothing, and its row says so.
 mod idle;
 /// One that never ran: sent as off, and `Tab` from another machine starts it.

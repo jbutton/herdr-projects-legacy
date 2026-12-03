@@ -25,8 +25,10 @@ fn in_that_turn(c: &Obj, socket: &str) -> bool {
     Herdr::new(Some(socket.to_string())).agent_get(c.s("pane")).ok().flatten().map(|a| crate::herdr::turns::same_turn(&a, c.at("mark"))).unwrap_or(false)
 }
 /// The last message typed in was its wake, it went in at rest, and the turn it started has not ended (nor been seen to
-/// end by autopilot's tick: herdr leaves completion_seq out of a later turn typed straight into its terminal too).
+/// end by autopilot's tick: herdr leaves completion_seq out of a later turn typed straight into its terminal too). A
+/// wake that went in glued to words you typed is looked for first: that turn is yours (half_typed.rs).
 pub fn autopilot_turn(co: &Co) -> bool {
+    super::half_typed::check(co);
     let Some(c) = get(co) else { return false };
     let w = c.at("autopilot").at("turn");
     w.b("id") && w.s("id") == c.s("typedId") && !w.b("ended") && c.at("mark").b("rest") && in_that_turn(&c, &co.socket)
