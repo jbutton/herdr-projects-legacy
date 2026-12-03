@@ -149,3 +149,8 @@ each. This copy makes no version tags yet, so the list is one section.
   empty (the program's own faint suggestion there does not count). A wake that still went in glued to words you typed
   in that instant is your message, not a wake, so nothing you asked for in it is refused as autopilot's, and the wake's
   reasons wait for the next one. ([#48](https://github.com/jbutton/herdr-projects-legacy/pull/48))
+- The pull request the board opens and the commits it writes no longer name the task (the `Task: HSW-134
+  (herdr-projects/134)` line is gone): the pull request's body is the agent's closing note with its `Closes #N` lines,
+  and a commit says the task's title. The agent's rules now say its closing note becomes that pull request's
+  description, so it is written for the repo's reviewers and never mentions the board, the task, its rules or its
+  folders. ([#50](https://github.com/jbutton/herdr-projects-legacy/pull/50))

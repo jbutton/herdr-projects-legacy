@@ -153,7 +153,16 @@ When the agent's turn ends, the board:
      fails the commit, naming the lock file.
    - A new round starts clean: the failure of the round before (a failed commit, a reviewer out of credits) is cleared
      as soon as the check starts, so the row and the details never show it while the work is checked and reviewed.
+   - A commit the board writes says the task's title and nothing else: the leftovers, and the merge or landing commit
+     ([approving and merging](#approving-and-merging)). What a passing check wrote into files in git is committed as
+     `Written by the check`. The repo's history is for its own people, so no commit names the board, the task or its
+     id (`HSW-134`).
 2. **Pushes the branch and opens a draft pull request**, when there is an `origin` remote and `gh`.
+   - Its title is the task's title, and its body the agent's closing note (the title, when it wrote none) with the
+     `Closes #N` lines of `merge.closes` ([below](#closing-github-issues)). Nothing in it names the board or the task:
+     the repo's reviewers read it. The agent's rules say so where they ask for its closing note, when the board opens
+     a pull request for the work: write it as a pull request's description, for the repo's reviewers, and never
+     mention the work board, the task, its id, its rules, the board's folders or its review.
    - The pull request is on origin's repo, and every `gh` call names its repo: the task's pull request by its link,
      everything else with origin's (`--repo`, or in the API's path). In a fork's checkout, with an `upstream` remote,
      gh's own default is upstream: a bare `gh pr view 7` there reads upstream's pull request 7. Origin's repo is read

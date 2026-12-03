@@ -17,6 +17,9 @@ use crate::store::settings::values::command_of;
 /// asked for them (HP-53, docs/agents.md).
 pub const OWN_WORK_RULE: &str = "Do this task's work in this folder, and do not hand it on to another task or agent on the work board. Your program's own helpers (subagents, and skills that use them) are yours to use, as they would be outside the board: also whenever the task or a skill asks for them.";
 pub const WAIT_RULE: &str = "That command is the only way to say that you are waiting, and it holds for one stop: run it every time you stop for the human's answer, also for each question of an interview or a consultation and also when you ran it before. Their answer arrives as your next message, and then you carry on. A stop without it means you are finished, whatever your last message, your report or your closing note says: the work is then checked and reviewed as it stands. Never run it to put off the review of finished work.";
+/// Where the board opens a pull request for the work, the closing note is its body word for word, read by the repo's
+/// own reviewers: one that spoke of the board's rules and folders went out as it was (land/in_repo.rs).
+pub const PR_NOTE_RULE: &str = " That summary is your closing note, and it becomes the description of the pull request the board opens for this work, word for word, where the repo's own reviewers read it. Write it for them, as a pull request description: what changed and why, and how you checked it. Never mention the work board, this task, its id, these rules, the board's folders or its review in it.";
 /// The board's own rules are fixed. Your own words for the worker (`worker.instructions`) come after them.
 pub fn rules(t: &Obj) -> String {
     let cmd = shim().display().to_string();
@@ -26,6 +29,8 @@ pub fn rules(t: &Obj) -> String {
     let w = work(Some(t));
     let check = command_of(w.at("check.command"));
     let words = role_of("worker", &|n| w.at(n).clone()).instructions;
+    // Its closing note is the body of the pull request the board opens for it (finish/pipeline.rs).
+    let opens_pr = t.b("worktree") && !research && !chat && !planner && w.b("merge.pr");
     let tree = if planner { String::new() } else if t.b("worktree") && chat { c::chat_tree(t) } else if t.b("worktree") && research { r::research_tree(t) } else if t.b("worktree") {
         format!("You are in your own git worktree on branch {}; the human's checkout is elsewhere and untouched. Commit your work on this branch with clear messages. Do not push, merge into the human's branch or switch branches yourself (you may bring the base branch into your own branch to resolve a conflict). When you finish, the board runs the repo's check and opens the pull request.", t.s("branch"))
     } else { String::new() };
@@ -36,7 +41,7 @@ pub fn rules(t: &Obj) -> String {
         tree,
         if planner { crate::temp::rule(t) } else { format!("{} {}", crate::temp::rule(t), crate::temp::STOP_RULE) },
         if !check.is_empty() && !research && !chat && !planner { format!("Your work only counts as done when this passes: {check}") } else { String::new() },
-        if planner { String::new() } else if chat { c::CHAT_STOP.into() } else { "Do not stop until the work is finished and you have checked that it works. Stopping means it is finished and goes to review. End with a short summary of what you did.".into() },
+        if planner { String::new() } else if chat { c::CHAT_STOP.into() } else { format!("Do not stop until the work is finished and you have checked that it works. Stopping means it is finished and goes to review. End with a short summary of what you did.{}", if opens_pr { PR_NOTE_RULE } else { "" }) },
         format!("If you cannot continue without the human, run this and then stop: {cmd} report {} --state blocked --kind <question|permission|auth> --msg \"<why, in one line>\"  (question: the human must type an answer; permission: you need approval to do something; auth: a login, token or credential is missing). Write the reason like these: \"Need a GitHub login to open the PR\", \"Should the old settings file be removed\", \"Need your OK to delete the test data\".{}", t.s("id"), if chat { "" } else { " Do not end with a question otherwise." }),
         if chat { c::CHAT_WAIT.into() } else { WAIT_RULE.into() },
         if chat { "Work that should be done (a follow-up, a bug you come across) you suggest in words in your answer: do not do it and do not add it as a task. Nothing else is done with it.".into() } else {

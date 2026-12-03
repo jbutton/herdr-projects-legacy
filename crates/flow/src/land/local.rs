@@ -10,7 +10,6 @@ use crate::finish::auto_merge::called_off;
 use crate::flow;
 use crate::json::*;
 use crate::runner::Guard;
-use crate::store::keys::{repo_keys, task_ref};
 use crate::store::repos::{folder_of, git_out};
 use crate::store::tasks::Task;
 use std::path::Path;
@@ -47,7 +46,7 @@ pub(super) fn land(id: &str, g: &mut Guard, t: &Task, how: &str, at_origin: Opti
     let head = { let v = t.at("mergeIntent").t("verifiedHead"); if v.is_empty() { git_out(&root, &["rev-parse", "--verify", &format!("refs/heads/{}", t.s("branch"))])? } else { v } };
     // Your checkout moved on since the work was brought up to date with it: caught up with and checked again first.
     if git_out(&root, &["merge-base", "--is-ancestor", &target, &head]).is_err() { return reverify(id, g, t, &format!("Checking the work caught up with {onto}"), None); }
-    let message = format!("{}\n\nTask: {}", if t.b("title") { t.t("title") } else { id.to_string() }, task_ref(id, &repo_keys()));
+    let message = super::in_repo::subject(t);
     let new = match build(&root, how, &target, &head, &message) {
         Ok(c) => c,
         Err(e) => return fail(g, "Could not make the merge commit", &format!("Checkout: {}\nOnto: {target} ({onto})\nReviewed: {head}\n\nWhat git said:\n{}\n\nNothing was merged.", root.display(), e.msg), "Fix what git said (git config user.name and user.email, or the signer for commit.gpgSign), then approve again.", no_fix()),

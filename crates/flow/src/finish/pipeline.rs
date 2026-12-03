@@ -15,7 +15,6 @@ use crate::json::*;
 use crate::runner::{claim, is_aborted, release, sh, Guard};
 use crate::store::failures::{bound_detail, failure_patch, is_auth_failure};
 use crate::store::fetch;
-use crate::store::keys::{repo_keys, task_ref};
 use crate::store::repos::{branch_of, cwd_of, folder_of, git_out};
 use crate::store::reviews::{current_review, passed_review};
 use crate::store::settings::lookup::work;
@@ -62,8 +61,7 @@ pub fn pipeline(id: &str, g: &mut Guard, text: &str, keep_intent: bool, reason: 
     t = kept_report(g)?;
     // Commit leftovers. A plain folder has nothing to commit.
     if !tree.is_empty() && !research && !flow::git::dirty(Path::new(&tree)).is_empty() {
-        let msg = format!("{}\n\nTask: {}", if t.b("title") { t.t("title") } else { id.into() }, task_ref(id, &repo_keys()));
-        if let Err(f) = commit_left(Path::new(&tree), &msg) { fail(g, f, FailHow::default())?; return Ok(()); }
+        if let Err(f) = commit_left(Path::new(&tree), &crate::land::in_repo::subject(&t)) { fail(g, f, FailHow::default())?; return Ok(()); }
     }
     t = g.check()?;
     // Bring the branch up to date with main before anything is checked or reviewed, so the reviewer sees the work as it
@@ -140,7 +138,7 @@ pub fn pipeline(id: &str, g: &mut Guard, text: &str, keep_intent: bool, reason: 
     // What a passing check wrote into files that are in git is part of what passed: committed.
     if !check.is_empty() && !tree.is_empty() && !research && !proven {
         let tp = Path::new(&tree);
-        if git_out(tp, &["diff", "--name-only"]).map(|s| !s.is_empty()).unwrap_or(false) { let _ = git_out(tp, &["commit", "-am", &format!("Written by the check\n\nTask: {}", task_ref(id, &repo_keys()))]); }
+        if git_out(tp, &["diff", "--name-only"]).map(|s| !s.is_empty()).unwrap_or(false) { let _ = git_out(tp, &["commit", "-am", "Written by the check"]); }
         // The full check is where the shorter one of a later round starts from; the reviewer hears which one passed.
         let passed = if run.short() { None } else { Some(passed_patch(&flow::git::head_of(tp), &check)) };
         g.set(|t| { if let Some(p) = &passed { t.put("checkPassed", p.clone()); } t.put("checkShort", if run.short() { json!(ran) } else { Value::Null }); })?;
@@ -200,8 +198,9 @@ pub fn pipeline(id: &str, g: &mut Guard, text: &str, keep_intent: bool, reason: 
                 let mut own = if named { already::open_pr(t.s("branch"), tp) } else { None };
                 if own.is_none() {
                     // One `Closes #N` line for each issue it closes (`merge.closes`): GitHub closes them when it merges.
-                    let (body, lines) = crate::land::closes::with_lines(&format!("{}\n\nTask: {}", if text.is_empty() { t.t("title") } else { text.to_string() }, task_ref(id, &repo_keys())), &crate::land::closes::issues(&t));
-                    let mut args = vec!["pr", "create", "--draft", "--head", t.s("branch"), "--title", if t.b("title") { t.s("title") } else { id }, "--body", &body];
+                    // Its title and body are for the repo's reviewers: the task's title and the closing note (land/in_repo.rs).
+                    let (title, (body, lines)) = (crate::land::in_repo::subject(&t), crate::land::in_repo::pr_body(&t, text));
+                    let mut args = vec!["pr", "create", "--draft", "--head", t.s("branch"), "--title", &title, "--body", &body];
                     if let Some(b) = &onto { args.extend(["--base", b.as_str()]); }
                     let r = flow::git::gh(&args, tp, 120000);
                     url = r.stdout.split_whitespace().find(|w| w.starts_with("http://") || w.starts_with("https://")).unwrap_or("").to_string();

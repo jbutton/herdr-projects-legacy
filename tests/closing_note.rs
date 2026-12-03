@@ -1,5 +1,6 @@
 //! Where an agent writes for the board: the task's own folder in the board's data folder, never the folder it works
-//! in; the old place is still read for agents started with the old rule; a cleaned-up task leaves no note behind.
+//! in; the old place is still read for agents started with the old rule; a cleaned-up task leaves no note behind; where
+//! the board opens a pull request, the rules say the note is its description.
 use crate::common;
 use common::*;
 use serde_json::json;
@@ -91,4 +92,23 @@ fn an_agent_started_with_the_old_rule_is_still_heard_its_note_in_the_folder_it_w
     assert_eq!((t.s("stage"), t.s("msg")), ("done", "New place, second."), "{}", t.at("failure"));
     assert!(!old.exists());
     assert!(!note_file(&t).exists());
+}
+
+#[test]
+fn where_the_board_opens_a_pull_request_the_rules_say_the_closing_note_is_its_description_for_the_repo_s_reviewers() {
+    let w = world();
+    let id = w.add("Fix the footer");
+    let rules = |settings: serde_json::Value, tree: bool| {
+        let mut t = task(&id); t.put("settings", settings);
+        if tree { t.put("worktree", "/tmp/x"); t.put("branch", "work/1-x"); }
+        sw::delegate::rules::rules(&t)
+    };
+    let told = rules(json!({}), true);
+    assert!(told.contains(&format!("End with a short summary of what you did.{}", sw::delegate::rules::PR_NOTE_RULE)), "{told}");
+    assert!(told.contains("Never mention the work board, this task, its id, these rules, the board's folders or its review in it."), "{told}");
+    // no pull request is opened: in a repo with merge.pr off, in a plain folder, or for research
+    for (settings, tree) in [(json!({ "merge.pr": false }), true), (json!({}), false), (json!({ "research.only": true }), true)] {
+        let told = rules(settings.clone(), tree);
+        assert!(told.contains("End with a short summary") && !told.contains("pull request the board opens for this work"), "{settings} {tree}: {told}");
+    }
 }
