@@ -10,6 +10,7 @@ pub mod efforts;
 pub mod hand_limits;
 pub mod helpers;
 pub mod homes;
+pub mod input_box;
 pub mod installed;
 pub mod kinds;
 pub mod model_refused;
