@@ -29,7 +29,8 @@ fn kind_of(name: &str) -> String {
     kind_named(name).or_else(|| all().find(|k| k.integration == name)).map(|k| k.name.to_string()).unwrap_or_else(|| name.to_string())
 }
 /// The agent open in the task's own pane now: None with no pane, no agent in it, or the task in another herdr session.
-/// Its model is the one the task learned from its turns, or the plan's writer's while that one writes the plan.
+/// Its model is the one the task learned from its turns (not Claude Code's `<synthetic>` of an error), or the plan's
+/// writer's while that one writes the plan.
 pub fn live_agent(t: &Task) -> Option<Live> {
     let (pane, sock) = (t.at("link").s("pane"), t.at("link").s("socket"));
     if pane.is_empty() || (!sock.is_empty() && !same_socket(sock, &current_socket())) { return None; }
@@ -37,7 +38,7 @@ pub fn live_agent(t: &Task) -> Option<Live> {
     let a = h(t).agent_get(pane).ok().flatten()?;
     if !owns_pane(t, &a) { return None; }
     let kind = kind_of(a.s("agent"));
-    let model = if plan::planner(t) { t.at("plan").at("writer").t("model") } else if kind == t.s("agent") { t.t("model") } else { String::new() };
+    let model = if plan::planner(t) { t.at("plan").at("writer").t("model") } else if kind == t.s("agent") && !t.s("model").starts_with('<') { t.t("model") } else { String::new() };
     Some(Live { kind, model, working: ["working", "blocked"].contains(&a.s("agent_status")) })
 }
 /// What `worker.agent` (`setting`) asks of the live agent: nothing, another model of its program, or another program.

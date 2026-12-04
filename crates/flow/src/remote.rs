@@ -209,7 +209,7 @@ pub fn door_with(what: &str, req: &Value, bytes: &[u8]) -> Res<Value> {
                 "finish" => ok(finish_line::finish_anyway(&id)?.msg),
                 // `on`: pinned or not, whatever it was (the command line); without it, the other way round (the pin key).
                 "pin" => { let p = if req.at("on").is_boolean() { filing::set_pin(&id, req.b("on"))? } else { filing::pin(&id)? }; ok(format!("{id}: {}", if p.b("pinned") { "pinned" } else { "unpinned" })) }
-                "stop" => { let s = talk::stop(&id)?; ok(talk::stopped(&format!("{id}: stopped."), &s.msg)) }
+                "stop" => { let s = talk::stop_with(&id, req.b("end"))?; ok(talk::stopped(&format!("{id}: stopped."), &s.msg)) } // `end`: stop --end
                 // Where a task stands, whole, with its closing note: for a coordinator elsewhere that looks after it.
                 "details" => { let mut d = tidy(finish_line::details(&id)?); crate::autopilot::history::with_note(&mut d); Ok(json!({ "ok": true, "msg": "", "details": d })) }
                 // Going into a task from another machine: reopen its space and restart its exited agent here first,

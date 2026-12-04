@@ -86,6 +86,7 @@ fn the_program_and_model_it_runs_already_are_simply_continued() {
     let (id, pane) = at_rest(&w, "claude-opus-5-5");
     let t = delegate_with(&id, json!({}));
     assert!(!t.has("liveChange"), "{}", t.at("liveChange"));
+    assert_eq!(sw::flow::live_agent::live_line(&task(&id)), "");
     settle(&id);
     assert_eq!(starts(&w), ["claude"], "nothing restarts");
     let said = prompts(&w, &pane);
@@ -134,4 +135,7 @@ fn show_and_details_say_what_the_live_agent_runs_only_while_the_setting_gives_an
     set_value("worker.agent", &json!("claude/opus"), &Scope::task(&task(&id))).unwrap();
     sw::store::tasks::set(&id, json!({ "model": "claude-sonnet-4-5" })).unwrap();
     assert_eq!(details().s("liveAgent"), "its live agent runs claude claude-sonnet-4-5; the setting applies when it next starts (a delegate restarts it)");
+    // the model of an error's message is no model: not told apart
+    sw::store::tasks::set(&id, json!({ "model": "<synthetic>" })).unwrap();
+    assert_eq!(details().at("liveAgent"), &Value::Null);
 }

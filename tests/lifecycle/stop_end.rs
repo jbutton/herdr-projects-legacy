@@ -55,3 +55,12 @@ fn stop_end_ends_its_program_and_the_next_delegate_starts_it_on_the_current_sett
     assert!(told[0].starts_with("Continue where you left off.") && told.iter().all(|p| !p.contains("Continue this task.")), "{told:?}");
     assert_eq!((t.s("stage"), t.t("session")), ("working", session));
 }
+
+#[test]
+fn stop_end_asked_from_another_machine_ends_its_program_too() {
+    let w = quiet();
+    let (id, pane) = working(&w, "Far");
+    let a = sw::remote::door("do", &json!({ "action": "stop", "id": id, "end": true })).unwrap();
+    assert_eq!(a.s("msg"), format!("{id}: stopped. Its agent (claude) was ended; the next delegate starts it with the current settings."));
+    assert!(agent_of(&w, &pane).is_null(), "{}", agent_of(&w, &pane));
+}
