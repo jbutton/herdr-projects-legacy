@@ -116,8 +116,8 @@ pub fn command(cmd: &str, a: &Args) -> Res<(Value, String)> {
                 else if t.s("stage") == "attempts" { format!("started, {} attempts at once ({}){}", t.arr("attempts").len(), t.arr("attempts").iter().map(|x| format!("{} {}", x.s("letter"), x.s("agent"))).collect::<Vec<_>>().join(", "), if anyway { format!(", outside its window ({}), as you said", crate::run_window::words::named(&t)) } else { String::new() }) }
                 else if t.s("stage") == "queued" { format!("started, {}", queue_words(&crate::flow::live::saved(&t))) } else { "started, an agent is on it".into() };
             // Its agent was still open on what the settings no longer name: what this delegate changed (flow/live_agent.rs).
-            let changed = t.at("liveChange").i("at") == t.i("queuedAt") && t.at("liveChange").b("words");
-            (shown_of(t.s("id")), format!("{}: {how}{}", t.s("id"), if changed { format!(". {}", t.at("liveChange").s("words")) } else { String::new() }))
+            let changed = crate::flow::live_agent::applied(&t);
+            (shown_of(t.s("id")), format!("{}: {how}{}", t.s("id"), if changed.is_empty() { String::new() } else { format!(". {changed}") }))
         }
         "after" => {
             let refs = if flags.b("clear") { Some(vec![]) } else if pos.len() > 2 { Some(crate::after::refs_of(&rest(2))) } else { None };

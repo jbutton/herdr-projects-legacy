@@ -51,7 +51,7 @@ fn another_model_of_its_program_restarts_the_agent_in_its_own_conversation_and_t
     let words = "worker.agent changed: claude/claude-opus-5-5 → claude/sonnet: restarted with its conversation";
     let t = delegate_with(&id, json!({ "worker.agent": "claude/sonnet" }));
     assert!(agent_of(&w, &pane).is_null(), "ended as the delegate was made: {}", agent_of(&w, &pane));
-    assert_eq!(t.at("liveChange").s("words"), words);
+    assert_eq!(sw::flow::live_agent::applied(&t), words, "the delegate's answer says it");
     let t = settle(&id);
     let s = super::relaunch::starts(&w);
     assert_eq!(s.len(), 2, "{s:?}");
@@ -85,7 +85,7 @@ fn the_program_and_model_it_runs_already_are_simply_continued() {
     let w = world_on("claude/opus");
     let (id, pane) = at_rest(&w, "claude-opus-5-5");
     let t = delegate_with(&id, json!({}));
-    assert!(!t.has("liveChange"), "{}", t.at("liveChange"));
+    assert!(!t.has("liveChange") && sw::flow::live_agent::applied(&t).is_empty(), "{}", t.at("liveChange"));
     assert_eq!(sw::flow::live_agent::live_line(&task(&id)), "");
     settle(&id);
     assert_eq!(starts(&w), ["claude"], "nothing restarts");

@@ -63,6 +63,8 @@ impl Change {
     /// As the task keeps it (`liveChange`), with `at`, the delegate's own `queuedAt`.
     pub fn json(&self, at: i64) -> Value { json!({ "at": at, "from": self.from, "to": self.to, "words": self.words, "handOver": self.program }) }
 }
+/// What the delegate that queued the task changed of the agent it found open, in words: "" when it changed nothing.
+pub fn applied(t: &Task) -> String { let c = t.at("liveChange"); if c.b("words") && c.i("at") == t.i("queuedAt") { c.t("words") } else { String::new() } }
 /// Before a delegate changes anything (`next`: the task with the settings it was given): its agent still open on
 /// another program or model than `worker.agent` now gives is ended, as a hand-over ends one, so that the start that
 /// follows is on the setting. Refused, with nothing changed, while that agent is in a turn or when it does not end.
