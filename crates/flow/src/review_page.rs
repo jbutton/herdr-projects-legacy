@@ -1,15 +1,16 @@
 //! The evidence page. A review publishes only the evidence its reviewer selected, behind one small, portable page
 //! (review_page/render.rs). One small detached web server (127.0.0.1 only, started on demand, restarted if gone)
-//! serves the pages; where Tailscale is installed the same server is also shared privately on the tailnet
-//! (tailscale serve, never funnel). The same process is the web Board's front door (webui/).
+//! serves the pages; where Tailscale is installed (and `board.links` is not `local`) the same server is also shared
+//! privately on the tailnet (tailscale serve, never funnel), each `tailscale` call stopped after 10 seconds
+//! (tailscale.rs). The same process is the web Board's front door (webui/).
 pub mod render;
 pub use render::{render_review_page, select_evidence, web_url, REVIEW_FILE};
 
 use crate::json::*;
 use crate::store::files::{artifacts_dir, bin, data_dir, pid_alive, proc_start, read_json, write_json};
 use crate::store::tasks::Task;
+use crate::tailscale::{self, link_mode};
 use std::path::Path;
-use std::sync::OnceLock;
 
 fn serve_file() -> std::path::PathBuf { data_dir().join("serve.json") }
 fn server_alive(info: &Value) -> bool { info.b("pid") && pid_alive(info.i("pid")) && (!info.b("start") || proc_start(info.i("pid")).as_deref() == Some(info.s("start"))) }
@@ -34,37 +35,28 @@ pub fn start_server(prog: &Path) -> Value {
     }
     read_json(&serve_file()).unwrap_or(Value::Null)
 }
-fn tailscale(a: &[&str]) -> Option<String> {
-    let o = std::process::Command::new("tailscale").args(a).stdin(std::process::Stdio::null()).output().ok()?;
-    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
-}
-/// Share the local server on the tailnet, on an https port nothing else uses. Existing shares are never replaced.
+/// Share the local server on the tailnet, on an https port nothing else uses. Existing shares are never replaced. None:
+/// not shared (a call failed, or had not ended in time), so the link is a local one. A first call that had not ended in
+/// time is enough: the others are not waited for too.
 fn ensure_tailscale(info: &Value) -> Option<String> {
-    let status: Value = tailscale(&["serve", "status", "--json"]).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
+    let status: Value = tailscale::call(&["serve", "status", "--json"]).ok()?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null);
     let used: Vec<i64> = status.at("TCP").as_object().map(|o| o.keys().filter_map(|k| k.parse().ok()).collect()).unwrap_or_default();
-    let me: Value = serde_json::from_str(&tailscale(&["status", "--json"])?).ok()?;
+    let me: Value = serde_json::from_str(&tailscale::run(&["status", "--json"])?).ok()?;
     let host = me.at("Self").s("DNSName").trim_end_matches('.').to_string();
     if host.is_empty() { return None; }
     let ts = info.at("ts");
     if ts.is_object() && ts.i("target") == info.i("port") && used.contains(&ts.i("port")) { return Some(format!("https://{host}:{}", ts.i("port"))); }
-    if ts.b("port") && used.contains(&ts.i("port")) { tailscale(&["serve", &format!("--https={}", ts.i("port")), "off"]); } // ours, pointing at an old port
+    if ts.b("port") && used.contains(&ts.i("port")) { tailscale::run(&["serve", &format!("--https={}", ts.i("port")), "off"]); } // ours, pointing at an old port
     let mut port = 8750;
     while used.contains(&port) { port += 1; }
-    tailscale(&["serve", "--bg", &format!("--https={port}"), &format!("http://127.0.0.1:{}", info.i("port"))])?;
+    tailscale::run(&["serve", "--bg", &format!("--https={port}"), &format!("http://127.0.0.1:{}", info.i("port"))])?;
     let mut all = read_json(&serve_file()).and_then(|v| v.as_object().cloned()).unwrap_or_default();
     all.put("ts", json!({ "port": port, "target": info.i("port"), "host": host }));
     let _ = write_json(&serve_file(), &Value::Object(all));
     Some(format!("https://{host}:{port}"))
 }
-/// How links are shared is fixed: privately on your tailnet when Tailscale is installed here, else 127.0.0.1.
-pub fn link_mode() -> &'static str {
-    static MODE: OnceLock<&'static str> = OnceLock::new();
-    MODE.get_or_init(|| {
-        let has = std::process::Command::new("sh").args(["-c", "command -v tailscale"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
-        if std::env::var("HERDR_PROJECTS_LINKS").as_deref() == Ok("local") || !has { "local" } else { "tailscale" }
-    })
-}
-/// Where a task's saved artifacts are served from. Falls back to local when Tailscale is absent or sharing fails.
+/// Where a task's saved artifacts are served from: on the tailnet or on 127.0.0.1, as `board.links` says now
+/// (tailscale.rs `link_mode`). Falls back to local when Tailscale is absent or sharing fails.
 pub fn artifact_base(id: &str) -> String {
     if std::env::var("HERDR_PROJECTS_NO_SERVER").as_deref() == Ok("1") { return String::new(); }
     let info = ensure_server();

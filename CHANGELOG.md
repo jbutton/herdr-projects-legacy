@@ -154,3 +154,8 @@ each. This copy makes no version tags yet, so the list is one section.
   and a commit says the task's title. The agent's rules now say its closing note becomes that pull request's
   description, so it is written for the repo's reviewers and never mentions the board, the task, its rules or its
   folders. ([#50](https://github.com/jbutton/herdr-projects-legacy/pull/50))
+- A `tailscale` command that never answers no longer holds up the board's jobs: each call made for a link is stopped
+  after 10 seconds, the link is then a 127.0.0.1 one and the job goes on, and `jobs.log` says so. A new setting,
+  `board.links` (`tailscale`, the default, or `local`), keeps every link the board makes on 127.0.0.1 without calling
+  `tailscale` at all; a change counts for the next link, without restarting herdr.
+  ([#51](https://github.com/jbutton/herdr-projects-legacy/pull/51))

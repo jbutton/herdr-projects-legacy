@@ -14,6 +14,8 @@ use sw::webui::{command as cmd, find::{address_from, web_ui, OLD}, link};
 
 /// The web UI found under its new name, Ovis, and under its name before; the port from the state folder of each.
 mod ovis;
+/// The board's own links (`board.links`): through Tailscale or on 127.0.0.1, and a Tailscale that never answers.
+mod board_links;
 
 const HOST: &str = "box.tail1.ts.net";
 const SCRIPT: &str = r#"#!/bin/sh

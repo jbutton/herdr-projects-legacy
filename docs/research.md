@@ -23,8 +23,9 @@ Every agent the board starts is told the same, in every repo:
   `HERDR_PROJECTS_ID` (the name `workspace.setup` has it by): the agent, its reviewers and the picker of
   [attempts](attempts.md) all have both.
 - **When the agent finishes, the board gives the report a link**, served the way a review's evidence is: privately on
-  your tailnet with `serve: tailscale`, on `127.0.0.1` with `serve: local` ([settings](settings.md)). The link opens
-  `index.html` when there is one, else `report.html`, `report.md`, `README.md`, else the folder's first file.
+  your tailnet where Tailscale is installed, else (or with `board.links` `local`) on `127.0.0.1`
+  ([settings](settings.md)). The link opens `index.html` when there is one, else `report.html`, `report.md`,
+  `README.md`, else the folder's first file.
 
 The task panel shows the link under **Report**, beside the list and full screen (full screen also shows the file's name
 and the full link). `herdr-projects details <id>` has it as `report`. To open it:

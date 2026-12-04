@@ -204,7 +204,7 @@ All in the board's data folder, `~/.herdr-projects/data/` ([the home folder](hom
 | `coordinator/<session>/start.log` | why the Coordinator could not start, with its terminal's last lines |
 | `keeper.log` | the keeper (the board's background process): starts, updates, errors |
 | `hook.log` | what Herdr's hooks and the agents' turn-end reports told the board |
-| `jobs.log` | background jobs that belong to no single task |
+| `jobs.log` | background jobs that belong to no single task, and each `tailscale` call stopped after 10 seconds (the link was then a 127.0.0.1 one: `board.links`) |
 | `tasks/<repo>/<n>/closing-note.md` | what the agent said when it stopped |
 
 The task panel shows most of this already. `herdr-projects details <id>` prints the rest.
