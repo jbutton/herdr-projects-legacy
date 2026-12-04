@@ -49,6 +49,8 @@ fn tailnet(base: &Path, sites: &[(u16, &str)], funnel: &[u16]) -> Tailnet {
     let path = std::env::var("PATH").unwrap_or_default();
     let path = path.split(':').filter(|p| !p.ends_with("tailscale/bin")).collect::<Vec<_>>().join(":");
     unsafe { std::env::set_var("PATH", format!("{}:{path}", dir.join("bin").display())) };
+    // Links may go through Tailscale here (a world keeps them local, `board.links`, until this; the next world again).
+    unsafe { std::env::remove_var("HERDR_PROJECTS_LINKS") };
     Tailnet { dir }
 }
 impl Tailnet {

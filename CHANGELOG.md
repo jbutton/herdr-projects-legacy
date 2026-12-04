@@ -157,5 +157,6 @@ each. This copy makes no version tags yet, so the list is one section.
 - A `tailscale` command that never answers no longer holds up the board's jobs: each call made for a link is stopped
   after 10 seconds, the link is then a 127.0.0.1 one and the job goes on, and `jobs.log` says so. A new setting,
   `board.links` (`tailscale`, the default, or `local`), keeps every link the board makes on 127.0.0.1 without calling
-  `tailscale` at all; a change counts for the next link, without restarting herdr.
+  `tailscale` at all, and leaves the web UI's link as it is; a change counts for the next link, without restarting
+  herdr.
   ([#51](https://github.com/jbutton/herdr-projects-legacy/pull/51))

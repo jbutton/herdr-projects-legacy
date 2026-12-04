@@ -9,6 +9,7 @@ use super::link::{self, address_of};
 use crate::extras::{extras, note};
 use crate::json::*;
 use crate::store::files::read_json;
+use crate::tailscale::{turned_off, KEPT_LOCAL};
 
 /// What the board asks about once: the web UI's private links that do not go through the front door yet (none: no
 /// question).
@@ -24,6 +25,7 @@ pub fn link_now() -> Value {
     let Some(to) = web_ui(true) else { return json!({ "ok": false, "msg": format!("The web UI (Ovis) is not installed in herdr (its plugin {OVIS}, or {OLD} before the rename), or `board.webUi` is `none`: there is nothing to show the board in.") }) };
     ensure_door();
     let Some(door) = door_info() else { return json!({ "ok": false, "msg": "The front door is not up yet. Try again in a few seconds." }) };
+    if turned_off() { return json!({ "ok": false, "msg": format!("{KEPT_LOCAL}: the web UI's link was left as it is. On this machine the Board is at {}/. `herdr-projects set board.links tailscale` lets the link step run.", address_of(door.i("port") as u16)) }); }
     let urls = link::link(to.port, door.i("port") as u16);
     let msg = if urls.is_empty() { format!("The web UI has no private link yet. Make one with its own Phone setup; it then goes through the front door by itself. On this machine the Board is at {}/.", address_of(door.i("port") as u16)) } else { format!("The Board is in the web UI at {}. `herdr-projects web-ui unlink` points it back.", urls.join(", ")) };
     json!({ "ok": true, "urls": urls, "msg": msg })
@@ -61,7 +63,7 @@ pub fn main(args: &[String]) -> Value {
         None => {}
     }
     let (to, door) = (web_ui(true), door_info());
-    let links = to.as_ref().map(|w| link::look(w.port, door.as_ref().map(|d| d.i("port") as u16)));
+    let links = if turned_off() { None } else { to.as_ref().map(|w| link::look(w.port, door.as_ref().map(|d| d.i("port") as u16))) };
     let mut lines = vec![found_line(to.as_ref())];
     lines.push(match &door { Some(d) => format!("Front door: up at {}/ (this machine only)", address_of(d.i("port") as u16)), None => "Front door: not running".into() });
     if let Some(l) = &links {
@@ -70,5 +72,6 @@ pub fn main(args: &[String]) -> Value {
         for e in &l.open { lines.push(format!("Link: {} is open to the internet (Funnel): the board never goes there", e.url)); }
         if l.ours.is_empty() && l.direct.is_empty() { lines.push("Link: the web UI has no private link yet (its own Settings → Phone makes one)".into()); }
     }
+    if to.is_some() && turned_off() { lines.push(format!("Link: not looked at: {KEPT_LOCAL}")); }
     json!({ "ok": true, "msg": lines.join("\n") })
 }

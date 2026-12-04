@@ -1,7 +1,8 @@
 //! How the board's links are shared (`board.links`, tailscale.rs): through Tailscale by default where it is installed,
 //! on 127.0.0.1 with `local` (and with `HERDR_PROJECTS_LINKS=local`) with no `tailscale` call at all, a change of the
 //! setting counting for the next link in the same process; and a `tailscale` that never answers, stopped at its time
-//! so the link is a local one, `jobs.log` says so, and the job goes on. Tailscale is a stand-in program here.
+//! so the link is a local one, `jobs.log` says so, and the job goes on. With `local` the web UI's link through the
+//! front door is left as it is, with no call either. Tailscale is a stand-in program here.
 use crate::common;
 use common::*;
 use serde_json::json;
@@ -44,7 +45,7 @@ fn tailnet(base: &Path) -> Tailnet {
     let _ = std::process::Command::new(&script).arg("version").stderr(std::process::Stdio::null()).status();
     let _ = std::fs::remove_file(dir.join("ran"));
     let path = std::env::var("PATH").unwrap_or_default();
-    let kept = ["HERDR_PROJECTS_LINKS", "HERDR_PROJECTS_NO_SERVER", "HERDR_PROJECTS_TAILSCALE_MS"].map(|k| (k, std::env::var(k).ok())).to_vec();
+    let kept = ["HERDR_PROJECTS_LINKS", "HERDR_PROJECTS_NO_SERVER", "HERDR_PROJECTS_TAILSCALE_MS", "HERDR_PROJECTS_WEBUI"].map(|k| (k, std::env::var(k).ok())).to_vec();
     unsafe {
         std::env::set_var("PATH", format!("{}:{path}", dir.join("bin").display()));
         std::env::remove_var("HERDR_PROJECTS_LINKS"); std::env::remove_var("HERDR_PROJECTS_NO_SERVER");
@@ -157,4 +158,39 @@ fn real_programs_a_tailscale_that_never_answers_is_stopped_the_link_is_local_and
     assert!(stopped().len() >= 2 && stopped().len() >= pids.len(), "{:?} {pids:?}", stopped());
     // In the web UI's link step too: Tailscale did not say, so nothing is changed.
     assert!(sw::webui::link::read().is_none());
+}
+
+#[test]
+fn real_programs_links_local_leaves_the_web_uis_link_as_it_is_with_no_tailscale_call_for_it_either() {
+    use sw::extras::{extras, note};
+    use sw::webui::{command as cmd, link};
+    let w = world();
+    let ts = tailnet(&w.base);
+    // The web UI (named by hand), its front door up, and a link through that door, written down by an earlier yes.
+    unsafe { std::env::set_var("HERDR_PROJECTS_WEBUI", "7317") };
+    let mut m = sw::store::files::marker(); m.put("port", 7327);
+    sw::store::files::write_json(&sw::webui::keep::door_file(), &serde_json::Value::Object(m)).unwrap();
+    let mine = vec![json!({ "https": 443, "host": HOST, "was": 7317, "now": "http://127.0.0.1:7327" })];
+    note(json!({ "webUi": "yes", "webUiLinks": mine }));
+    you("board.links", Some("local"));
+    // Every step of the link, by the front door's loop and by hand: nothing asked of Tailscale, nothing changed.
+    assert!(link::read().is_none());
+    let seen = link::look(7317, Some(7327));
+    assert!(seen.ours.is_empty() && seen.direct.is_empty() && seen.open.is_empty());
+    assert!(link::link(7317, 7327).is_empty());
+    link::follow(7328, Some(7327), Some(7317));
+    let e = link::unlink(Some(7327), Some(7317)).unwrap_err();
+    assert!(e.contains("`board.links` is `local`") && e.contains("left as it is"), "{e}");
+    let said = cmd::link_now();
+    assert!(!said.b("ok") && said.s("msg").contains("`board.links` is `local`") && said.s("msg").contains("http://127.0.0.1:7327/"), "{said:?}");
+    let status = cmd::main(&[]).s("msg").to_string();
+    assert!(status.contains("Link: not looked at: `board.links` is `local`") && !status.contains("no private link yet"), "{status}");
+    assert!(cmd::unlink_now("no").s("msg").contains("`board.links` is `local`"));
+    assert!(ts.ran().is_empty(), "no tailscale call at all: {:?}", ts.ran());
+    assert_eq!(extras().arr("webUiLinks").to_vec(), mine, "what was written down stays, to put the link back once Tailscale may run");
+    // Back to the default: the very next look asks Tailscale again.
+    you("board.links", None);
+    assert!(link::read().is_some());
+    assert_eq!(ts.ran(), vec!["serve status --json".to_string()]);
+    note(json!({ "webUi": "", "webUiLinks": [] }));
 }
