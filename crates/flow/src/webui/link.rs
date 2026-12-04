@@ -3,16 +3,15 @@
 //! points. So the Board shows at that same link once the entry points at the front door instead, which passes
 //! everything on to the web UI. After a yes (`link`) such entries point at the front door; `unlink` points them back.
 //! What was changed is written down (extras.json), and only an entry that still points at the front door is put back.
-//! Private only: an entry open to the internet (Funnel) is never touched, and nothing here ever starts one.
+//! Private only: an entry open to the internet (Funnel) is never touched, and nothing here ever starts one. A `tailscale`
+//! call that has not ended within 10 seconds is stopped and counted as failed; with `board.links` `local` none runs at
+//! all, and every link is left as it is (tailscale.rs).
 use crate::extras::{extras, note};
 use crate::json::*;
+use crate::tailscale;
 
 #[derive(Clone, Debug)]
 pub struct Entry { pub host: String, pub https: u16, pub to: u16, pub funnel: bool, pub url: String }
-fn tailscale(a: &[&str]) -> Option<String> {
-    let o = std::process::Command::new("tailscale").args(a).stdin(std::process::Stdio::null()).output().ok()?;
-    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
-}
 pub fn address_of(port: u16) -> String { format!("http://127.0.0.1:{port}") }
 fn target_of(t: &str) -> Option<u16> {
     let rest = t.strip_prefix("http://").or_else(|| t.strip_prefix("https://"))?;
@@ -21,9 +20,11 @@ fn target_of(t: &str) -> Option<u16> {
     let (host, port) = hostport.rsplit_once(':').unwrap_or((hostport, if t.starts_with("https") { "443" } else { "80" }));
     (["127.0.0.1", "localhost"].contains(&host)).then(|| port.parse().ok()).flatten()
 }
-/// Every HTTPS entry of `tailscale serve` whose root goes to a port on this machine. None: Tailscale did not say.
+/// Every HTTPS entry of `tailscale serve` whose root goes to a port on this machine. None: Tailscale did not say, or
+/// was not asked (`board.links` `local`).
 pub fn read() -> Option<Vec<Entry>> {
-    let status: Value = serde_json::from_str(&tailscale(&["serve", "status", "--json"])?).ok()?;
+    if tailscale::turned_off() { return None; }
+    let status: Value = serde_json::from_str(&tailscale::run(&["serve", "status", "--json"])?).ok()?;
     let mut out = vec![];
     for (hp, site) in status.at("Web").as_object().cloned().unwrap_or_default() {
         let Some(at) = hp.rfind(':') else { continue };
@@ -34,7 +35,7 @@ pub fn read() -> Option<Vec<Entry>> {
     }
     Some(out)
 }
-fn point(https: u16, port: u16) { tailscale(&["serve", "--bg", &format!("--https={https}"), &address_of(port)]); }
+fn point(https: u16, port: u16) { if !tailscale::turned_off() { tailscale::run(&["serve", "--bg", &format!("--https={https}"), &address_of(port)]); } }
 fn recorded() -> Vec<Value> { extras().arr("webUiLinks").to_vec() }
 pub struct Sorted { pub ours: Vec<Entry>, pub direct: Vec<Entry>, pub open: Vec<Entry> }
 fn sort(all: Vec<Entry>, web: u16, door: Option<u16>) -> Sorted {
@@ -76,7 +77,7 @@ pub fn follow(door: u16, was: Option<u16>, web: Option<u16>) {
 pub fn unlink(door: Option<u16>, web: Option<u16>) -> Result<usize, String> {
     let mine = recorded();
     if mine.is_empty() { return Ok(0); }
-    let all = read().ok_or("Tailscale did not answer, so the web UI's link was left as it is. Try again: herdr-projects web-ui unlink")?;
+    let all = read().ok_or_else(|| if tailscale::turned_off() { format!("{}: the web UI's link was left as it is. `herdr-projects set board.links tailscale`, then `herdr-projects web-ui unlink`, points it back.", tailscale::KEPT_LOCAL) } else { "Tailscale did not answer, so the web UI's link was left as it is. Try again: herdr-projects web-ui unlink".into() })?;
     let mut n = 0;
     for r in mine { if let Some(e) = all.iter().find(|x| x.https as i64 == r.i("https")) { if Some(e.to) == door { point(r.i("https") as u16, web.unwrap_or(r.i("was") as u16)); n += 1; } } }
     note(json!({ "webUiLinks": [] }));

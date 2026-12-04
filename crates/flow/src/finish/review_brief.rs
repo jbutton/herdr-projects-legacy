@@ -6,7 +6,7 @@ use crate::flow::task::review_dir;
 use crate::gate;
 use crate::json::*;
 use crate::research::{is_research, review_rule};
-use crate::review_page::link_mode;
+use crate::tailscale::link_mode;
 
 /// What the brief is about: the work's own words, its change, whether it lands, the settings, the round before.
 pub struct Brief<'a> { pub text: &'a str, pub change: Option<&'a Value>, pub to_land: bool, pub ch: &'a Obj, pub earlier: Option<&'a [Value]>, pub check: &'a str }

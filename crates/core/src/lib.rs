@@ -17,6 +17,7 @@ pub mod opener;
 pub mod research;
 pub mod status_words;
 pub mod store;
+pub mod tailscale;
 pub mod temp;
 pub mod text;
 pub mod tool_env;

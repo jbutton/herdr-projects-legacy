@@ -14,6 +14,8 @@ use sw::webui::{command as cmd, find::{address_from, web_ui, OLD}, link};
 
 /// The web UI found under its new name, Ovis, and under its name before; the port from the state folder of each.
 mod ovis;
+/// The board's own links (`board.links`): through Tailscale or on 127.0.0.1, and a Tailscale that never answers.
+mod board_links;
 
 const HOST: &str = "box.tail1.ts.net";
 const SCRIPT: &str = r#"#!/bin/sh
@@ -47,6 +49,8 @@ fn tailnet(base: &Path, sites: &[(u16, &str)], funnel: &[u16]) -> Tailnet {
     let path = std::env::var("PATH").unwrap_or_default();
     let path = path.split(':').filter(|p| !p.ends_with("tailscale/bin")).collect::<Vec<_>>().join(":");
     unsafe { std::env::set_var("PATH", format!("{}:{path}", dir.join("bin").display())) };
+    // Links may go through Tailscale here (a world keeps them local, `board.links`, until this; the next world again).
+    unsafe { std::env::remove_var("HERDR_PROJECTS_LINKS") };
     Tailnet { dir }
 }
 impl Tailnet {

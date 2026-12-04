@@ -28,6 +28,9 @@ That one change is the whole setup. By hand, any time:
 - `herdr-projects remove-extras` also points the link back and stops the front door ([installing](install.md)).
 - To turn the whole thing off and keep the rest: `herdr-projects set board.webUi none` ([settings](settings.md)). The front
   door points the link back by itself, and closes.
+- With `herdr-projects set board.links local` the board runs no `tailscale` command for any link, this one included: the
+  link is left as it is (one through the front door stays so, and no longer follows it to another port), `web-ui` does
+  not look at it, and `web-ui link` and `web-ui unlink` say so and change nothing ([settings](settings.md)).
 - On the machine itself, the board is also at the front door's own address, which `web-ui` prints
   (`http://127.0.0.1:7327/` unless that port was taken).
 
