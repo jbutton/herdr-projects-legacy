@@ -23,7 +23,9 @@ pub const HELP: &str = r#"herdr-projects: a work board for herdr
                                       --now: start a task that waits without waiting
   herdr-projects after <id> [ID[,ID…] | --clear]   what a task waits for: shown, changed, or dropped (it starts then)
   herdr-projects tell <id> <text>              send a message to the task's agent
-  herdr-projects stop <id>                     stop its agent
+  herdr-projects stop <id> [--end]             stop its agent: it stays open at rest for tell or delegate
+                                      (--end: its program is ended too, its conversation kept: the next delegate
+                                       starts it with the current settings)
   herdr-projects approve <id> [--anyway]       merge finished work that waits for approval (--anyway: also when its review
                                                 or its pull request's checks on GitHub failed); never under merge.by none,
                                                 where the work lands through code review on GitHub;

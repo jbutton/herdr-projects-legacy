@@ -35,6 +35,16 @@ A prompt you type in the agent's own terminal after the stop is your turn, and c
 board tells the two apart by the agent's saved conversation. Where it reads none (a program whose conversation it does
 not know), any new turn counts as yours, as before.
 
+## What a stop says of the agent, and `--end`
+
+- **A stop keeps the agent**, at rest in its terminal, and says so: `proj/12: stopped. Its agent (claude
+  claude-opus-5-5) stays open at rest: tell or delegate continues that conversation.`
+- **`herdr-projects stop <id> --end`** also ends its program, as a hand-over ends one, and keeps its conversation:
+  `proj/12: stopped. Its agent (claude) was ended; the next delegate starts it with the current settings.` The next
+  delegate starts the program on the settings as they are then, and resumes that conversation where the program can.
+  A delegate also does that by itself when the settings name another program or model than the open agent runs
+  ([a task whose agent is still open](live-agent.md)).
+
 ## Carrying it on
 
 - **A task you stopped waits for you**: `herdr-projects retry <id>`, `Ctrl+R`, or a reply carries it on. The agent is
@@ -49,4 +59,5 @@ not know), any new turn counts as yours, as before.
 - `crates/flow/src/stop_hold/woke.rs`: whether a stopped agent was given a prompt since its stop (hook.rs and
   finish/turn_ended.rs re-arm only then); a helper's `<task-notification>` begins no turn (agents/read_turn.rs);
 - `crates/flow/src/stop_hold/yours.rs`: carrying on a task you stopped, and the words for a program that was ended;
-- tests: `tests/lifecycle/stop_hold.rs`.
+- `crates/flow/src/actions/talk.rs` (`stop_with`): what a stop says of the agent it keeps, and `--end`;
+- tests: `tests/lifecycle/stop_hold.rs`, `tests/lifecycle/stop_end.rs`.

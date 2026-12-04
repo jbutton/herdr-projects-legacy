@@ -6,8 +6,10 @@ use super::stop_ends::{end_launched, Ended};
 use crate::agents::installed::interrupt_key;
 use crate::attempts::words::standing_of;
 use crate::clock::now;
+use crate::delegate::described;
 use crate::err::{Error, Res};
 use crate::flow;
+use crate::flow::live_agent::live_agent;
 use crate::json::*;
 use crate::limits::run::granted;
 use crate::runner::{runner_alive, spawn_runner};
@@ -87,7 +89,9 @@ pub fn tell_as(id: &str, text: &str, keep_intent: bool, chat: bool) -> Res<Said>
     }
     let t = update(&cid, |t| { rearm(t, keep_intent, true, chat)?; if back { sent_back(t); } Ok(Change::Write) })?;
     flow::sidebar::tell_sidebar(&t);
-    let how = flow::send::deliver(&t, &words, None, false)?;
+    let news = described::news(&t); // its description changed since it was given: the new one goes first, once
+    let how = flow::send::deliver(&t, &described::with_news(&t, &words), None, false)?;
+    if !news.is_empty() { update(&cid, |t| { described::sent(t); Ok(Change::Write) })?; }
     let goes_on = flow::chat::during(&t) && ["reviewing", "reviewneeds"].contains(&t.s("stage"));
     let msg = if how == "gone" { "Not sent: the agent's program had ended. Retry starts it again with your words" } else if how == "queued" { "queued: open the agent and answer its dialog first" } else if back { "The plan went back to its writer with your words" } else if goes_on { "Sent to the agent: the review goes on unless the code changes" } else { "Sent to the agent" };
     Ok(say(get(&cid).unwrap_or(t), msg))
@@ -127,7 +131,20 @@ fn kill_runner(t: &Task) {
 /// hook cannot undo the stop; then what the agent started is ended, the agent kept (stop_ends.rs): `msg` says what went,
 /// and what still runs for you to end. Your stop of a task that was asking you is you stepping in: its next round asks
 /// again, once.
-pub fn stop(id: &str) -> Res<Said> { stop_as(id, true).map(|(t, e)| say(t, e.said())) }
+pub fn stop(id: &str) -> Res<Said> { stop_with(id, false) }
+/// Your stop, and its agent: kept open at rest for a tell or a delegate, or with `end` (`stop --end`) ended as a
+/// hand-over ends one. Its conversation is kept either way, so the next delegate starts it on the settings as they are
+/// then and resumes that conversation where its program can.
+pub fn stop_with(id: &str, end: bool) -> Res<Said> {
+    let (t, e) = stop_as(id, true)?;
+    let agent = match live_agent(&t) {
+        None => String::new(),
+        Some(a) if !end => format!("Its agent ({}) stays open at rest: tell or delegate continues that conversation.", a.named()),
+        Some(a) if flow::task::h(&t).pane_quit(t.at("link").s("pane"), 6000) => format!("Its agent ({}) was ended; the next delegate starts it with the current settings.", a.kind),
+        Some(a) => format!("Its agent ({}) did not end, and stays open at rest: tell or delegate continues that conversation.", a.named()),
+    };
+    Ok(say(t, [e.said(), agent].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")))
+}
 /// A stop's own words (`proj/12: stopped`), then what it ended and what still runs.
 pub fn stopped(first: &str, msg: &str) -> String { if msg.is_empty() { first.to_string() } else { format!("{}. {msg}", first.trim_end_matches('.')) } }
 /// The board's own stop (at a limit): not you stepping in, so a merge it was on its way to asks nothing more.

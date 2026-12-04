@@ -12,8 +12,14 @@ mod start_lost;
 mod relaunch;
 /// The same when herdr does not answer or the program will not start.
 mod relaunch_fails;
+/// A delegate on an agent still open applies a changed worker.agent: another model, another program, or a continue.
+mod live_agent;
+/// An agent still open is given its task's new description with the next message the board sends it.
+mod described;
 /// A stop ends what the agent started (a command, a dev server, what runs from its folders) and keeps the agent.
 mod stop;
+/// `stop` names the agent it keeps; `stop --end` ends its program, and the next delegate starts it afresh.
+mod stop_end;
 /// A stop holds the whole agent: its helpers still writing a minute on end its program; woken by itself, it stays stopped.
 mod stop_hold;
 

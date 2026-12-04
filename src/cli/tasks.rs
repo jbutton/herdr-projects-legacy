@@ -102,7 +102,7 @@ pub fn command(cmd: &str, a: &Args) -> Res<(Value, String)> {
                 else { format!("{}: updated{}{}", t.s("id"), if what.is_empty() { String::new() } else { format!(" ({what})") }, flag("title").map(|x| title_note(&x)).unwrap_or_default()) };
             (shown_of(t.s("id")), text)
         }
-        "describe" => { let t = filing::describe(&need(1, "an id")?, &rest(2))?; (shown_of(t.s("id")), format!("{}: updated (description)", t.s("id"))) }
+        "describe" => { let t = filing::describe(&need(1, "an id")?, &rest(2))?; (shown_of(t.s("id")), format!("{}: updated (description){}", t.s("id"), filing::old_description(&t))) }
         "rename" => { let t = filing::rename(&need(1, "an id")?, &rest(2))?; (shown_of(t.s("id")), format!("{}: updated (title)", t.s("id"))) }
         "delegate" => {
             let (mut settings, research) = pick_choices(flags);
@@ -115,7 +115,9 @@ pub fn command(cmd: &str, a: &Args) -> Res<(Value, String)> {
                 else if anyway && !["queued", "attempts"].contains(&t.s("stage")) { format!("started, outside its window ({}), as you said", crate::run_window::words::named(&t)) }
                 else if t.s("stage") == "attempts" { format!("started, {} attempts at once ({}){}", t.arr("attempts").len(), t.arr("attempts").iter().map(|x| format!("{} {}", x.s("letter"), x.s("agent"))).collect::<Vec<_>>().join(", "), if anyway { format!(", outside its window ({}), as you said", crate::run_window::words::named(&t)) } else { String::new() }) }
                 else if t.s("stage") == "queued" { format!("started, {}", queue_words(&crate::flow::live::saved(&t))) } else { "started, an agent is on it".into() };
-            (shown_of(t.s("id")), format!("{}: {how}", t.s("id")))
+            // Its agent was still open on what the settings no longer name: what this delegate changed (flow/live_agent.rs).
+            let changed = crate::flow::live_agent::applied(&t);
+            (shown_of(t.s("id")), format!("{}: {how}{}", t.s("id"), if changed.is_empty() { String::new() } else { format!(". {changed}") }))
         }
         "after" => {
             let refs = if flags.b("clear") { Some(vec![]) } else if pos.len() > 2 { Some(crate::after::refs_of(&rest(2))) } else { None };
@@ -123,7 +125,7 @@ pub fn command(cmd: &str, a: &Args) -> Res<(Value, String)> {
             (shown_of(t.s("id")), msg)
         }
         "tell" => { let id = need(1, "an id")?; need(2, "the text")?; said(talk::reply(&id, &rest(2), talk::asker())?) }
-        "stop" => { let s = talk::stop(&need(1, "an id")?)?; (shown_of(s.task.s("id")), talk::stopped(&format!("{}: stopped", s.task.s("id")), &s.msg)) }
+        "stop" => { let s = talk::stop_with(&need(1, "an id")?, flags.b("end"))?; (shown_of(s.task.s("id")), talk::stopped(&format!("{}: stopped", s.task.s("id")), &s.msg)) }
         "start" => { let t = filing::start_human(&need(1, "an id")?)?; (shown_of(t.s("id")), format!("{}: in progress", t.s("id"))) }
         "pick" => said(crate::attempts::settle::pick(&need(1, "an id")?, &pos.get(2).cloned().unwrap_or_default())?),
         "approve" => said(finish_line::approve(&need(1, "an id")?, None, flags.at("anyway") == &json!(true))?),

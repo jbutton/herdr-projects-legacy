@@ -3,6 +3,7 @@
 //! program's own list where it has one (kinds.rs `models`; Codex's for the account it is signed in with), else its
 //! short and full names written in the table.
 pub mod listed;
+pub mod same;
 pub mod say;
 pub mod server;
 

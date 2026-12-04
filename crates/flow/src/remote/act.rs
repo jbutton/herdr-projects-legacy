@@ -18,7 +18,7 @@ pub fn far_command(cmd: &str, pos: &[String], flags: &Obj, by_autopilot: bool) -
     // An autopilot turn's yes is an action of its own there, `pilot-approve`, which only a machine that checks it knows:
     // one that does not answers that it has no such action, and nothing is approved.
     let action = if *action == "approve" && by_autopilot { "pilot-approve" } else { *action };
-    let mut req = obj(json!({ "action": action, "id": rid, "text": text, "anyway": flags.b("anyway"), "autopilot": by_autopilot }));
+    let mut req = obj(json!({ "action": action, "id": rid, "text": text, "anyway": flags.b("anyway"), "end": flags.b("end"), "autopilot": by_autopilot }));
     if ["delegate", "tell"].contains(&action) {
         let repo = rid.split('/').next().unwrap_or("").to_string();
         req.put("settings", crate::store::settings::lookup::to_send(&repo, &crate::store::settings::places::yours())); req.put("from", super::check::hostname());

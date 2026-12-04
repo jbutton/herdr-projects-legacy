@@ -260,6 +260,7 @@ pub fn details(id: &str) -> Res<Value> {
         "review": current_review(&t).cloned(),
         "reviews": review_history(&t),
         "agent": if t.b("on") { t.at("on").clone() } else if t.b("agent") { t.at("agent").clone() } else { Value::Null },
+        "liveAgent": Some(crate::flow::live_agent::live_line(&t)).filter(|l| !l.is_empty()), // open on what worker.agent no longer names
         "handovers": handovers(&t).iter().map(|h| { let mut x = h.as_object().cloned().unwrap_or_default(); x.put("words", handover_line(h)); Value::Object(x) }).collect::<Vec<_>>(),
         "research": is_research(&t),
         "chat": crate::chat_only::is_chat(&t),

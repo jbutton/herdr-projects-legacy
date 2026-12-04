@@ -1,5 +1,6 @@
 //! Starting the agent's program: its name, the launch arguments that are the board's own (the turn-end hook with a
 //! new secret token, the standing rules, a conversation id), waiting for it to be up, and the first text.
+use super::described;
 use super::rules::{first_prompt, rules};
 use crate::agents::{adapter, installed, start, start_failed};
 use crate::clock::now;
@@ -96,6 +97,7 @@ pub fn start_agent(id: &str, g: &mut Guard, prompt: &str, resume: Option<&str>) 
         if !(t.i("workAt") >= t.i("since") && t.has("workAt")) { t.put("workAt", now()); }
         t.put("startedAgentAt", now()); t.put("exitedAt", Value::Null); t.put("tmp", tmp.display().to_string());
         t.put("hooked", hooked); t.put("agentVersion", version.clone()); t.put("sent", Value::Null); t.put("unsent", Value::Null);
+        if resume.is_none() || prompt.starts_with(described::HEAD) { described::sent(t); } // a first prompt holds the description too
         if plan::open(t) { t.obj_mut("plan").put("mode", boxed); } // in the mount: started again after the yes (plan/build.rs)
         if t.at("failure").s("stage") == "send" { t.put("failure", Value::Null); }
         let s = session.clone().map(Value::String).unwrap_or(Value::Null);
@@ -129,7 +131,8 @@ pub fn resumable(t: &Task) -> bool {
 }
 /// The prompt for an agent that is started again on a task it worked on before: (resume, prompt).
 pub fn again_prompt(t: &Task, waiting: &[String]) -> (Option<String>, String) {
-    if resumable(t) { return (Some(t.t("session")), flow::send::with_tail(t, &if waiting.is_empty() { "Continue where you left off.".into() } else { waiting.join("\n\n") })); }
+    // A conversation that goes on is told first when the task's description changed since it was given (described.rs).
+    if resumable(t) { return (Some(t.t("session")), described::with_news(t, &flow::send::with_tail(t, &if waiting.is_empty() { "Continue where you left off.".into() } else { waiting.join("\n\n") }))); }
     let said = if t.b("said") { format!("Your last message was:\n{}", t.s("said")) } else { String::new() };
     (None, [first_prompt(t), said, "You were working on this before and your session ended. Continue from the state of this branch.".into(), waiting.join("\n\n")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n"))
 }
