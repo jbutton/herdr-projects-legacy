@@ -53,7 +53,8 @@ Every command accepts `--json`. Below, `herdr-projects` stands for that path.
   `herdr-projects set <name> <value>` changes one for the human, `--repo <name>` for one repo, `--task <id>` for one
   task; `herdr-projects unset <name>` (same options) puts it back. Only when the human asks.
 - `herdr-projects tell <id> "<text>"`: send a message to a task's agent (on a task with no agent yet: starts one with it).
-- `herdr-projects stop <id>`: interrupt a task's agent.
+- `herdr-projects stop <id>`: interrupt a task's agent; it stays open at rest. `--end` also ends its program, keeping its
+  conversation: the next delegate starts it with the current settings.
 - `herdr-projects report <id> --state <idle|working|done> [--msg "<one line>"] [--progress <0-100>] [--eta <minutes left>]`: say where one of
   the human's own tasks stands. Write it like these: "Updating file locations and running checks", "Waiting for the PR review on GitHub", "Fixing the two failing tests".
   `--title` renames it. `herdr-projects describe <id> "<text>"` replaces its description.

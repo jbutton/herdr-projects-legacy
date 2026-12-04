@@ -71,6 +71,24 @@ const FRESH: &[&str] = &[
     "plan",
 ];
 
+/// Why a task cannot be delegated now. Asked again under its lock as it is queued.
+fn may_delegate(t: &Task, socket: &str) -> Res<()> {
+    assert_unarchived(t)?;
+    let id = t.t("id");
+    if t.s("stage") == "attempts" { crate::fail!("{id} already has its attempts working on it."); }
+    if t.s("stage") == "pick" { crate::fail!("{id} waits for you to pick one of its attempts: herdr-projects pick {id} <letter>."); }
+    // One held for its run window has no agent yet: delegated again (`--now`, new settings), it is queued afresh.
+    if (is_agent_stage(t.s("stage")) && !crate::run_window::gate::start_waits(t)) || runner_alive(t) { crate::fail!("{id} already has an agent working on it."); }
+    if t.b("autoMerge") { crate::fail!("{id} is waiting for an automatic merge. Reply to its agent to cancel that first."); }
+    if t.at("link").b("socket") && !same_socket(t.at("link").s("socket"), socket) { crate::fail!("{id} lives in another herdr session. Open the board there."); }
+    Ok(())
+}
+/// Research only or not is decided when the agent starts, not here: until then the task follows the setting.
+fn research_refusal(t: &Task) -> Res<()> {
+    let why = turn_refusal(t, setting(RESEARCH, Some(t)) == json!(true));
+    if !why.is_empty() { crate::fail!("{why} To start it as it was: herdr-projects set {RESEARCH} false --task {}", t.s("id")); }
+    Ok(())
+}
 /// Records the request (stage "queued") and lets the housekeeping pass start it when a slot is free. `asked`: work
 /// settings for this task (research.only among them): all checked before anything is saved.
 pub fn delegate(id: &str, asked: Vec<(String, Value)>) -> Res<Task> { delegate_with(id, asked, Wait::default()) }
@@ -83,17 +101,15 @@ pub fn delegate_with(id: &str, asked: Vec<(String, Value)>, w: Wait) -> Res<Task
     let asked: Vec<(String, Value)> = asked.into_iter().filter(|(_, v)| !(v.is_null() || *v == json!(""))).collect();
     let values = checked(&asked, &Scope::task(&cur))?;
     let socket = current_socket();
+    // Its agent still open on another program or model than the settings now give is ended first, or the delegate is
+    // refused with nothing changed (flow/live_agent.rs); never for a delegate the checks below refuse anyway.
+    let mut next = cur.clone();
+    if !values.is_empty() { let s = next.obj_mut("settings"); for (k, v) in &values { s.insert(k.clone(), v.clone()); } }
+    let change = crate::flow::live_agent::end_for_delegate(&next, || { may_delegate(&next, &socket)?; research_refusal(&next) })?;
     let mut stale: Vec<Task> = vec![];
     let mut old: Option<(String, String)> = None; // the last round's space, when its clean-up had not closed it yet
     let t = update(cur.s("id"), |t| {
-        assert_unarchived(t)?;
-        let id = t.t("id");
-        if t.s("stage") == "attempts" { crate::fail!("{id} already has its attempts working on it."); }
-        if t.s("stage") == "pick" { crate::fail!("{id} waits for you to pick one of its attempts: herdr-projects pick {id} <letter>."); }
-        // One held for its run window has no agent yet: delegated again (`--now`, new settings), it is queued afresh.
-        if (is_agent_stage(t.s("stage")) && !crate::run_window::gate::start_waits(t)) || runner_alive(t) { crate::fail!("{id} already has an agent working on it."); }
-        if t.b("autoMerge") { crate::fail!("{id} is waiting for an automatic merge. Reply to its agent to cancel that first."); }
-        if t.at("link").b("socket") && !same_socket(t.at("link").s("socket"), &socket) { crate::fail!("{id} lives in another herdr session. Open the board there."); }
+        may_delegate(t, &socket)?;
         if !values.is_empty() { let s = t.obj_mut("settings"); for (k, v) in &values { s.insert(k.clone(), v.clone()); } }
         // Delegated again while it asked you (docs/gate.md): the new round asks again, once. A review alone is no reason.
         if t.b("mergeIntent") || t.s("stage") == "approval" { t.put("requireApproval", true); }
@@ -111,13 +127,13 @@ pub fn delegate_with(id: &str, asked: Vec<(String, Value)>, w: Wait) -> Res<Task
             let s = t.at("link").at("socket").clone();
             t.put("link", json!({ "socket": s }));
         }
-        // Research only or not is decided when the agent starts, not here: until then the task follows the setting.
-        let why = turn_refusal(t, setting(RESEARCH, Some(t)) == json!(true));
-        if !why.is_empty() { crate::fail!("{why} To start it as it was: herdr-projects set {RESEARCH} false --task {id}"); }
+        research_refusal(t)?;
         t.put("researchOpen", true);
         let agent = agent_of(&setting_text("worker.agent", Some(t))).kind;
         t.put("agent", agent.clone()); t.put("app", agent);
         t.put("stage", "queued"); t.put("queuedAt", now()); t.put("msg", ""); t.del("kind"); t.put("since", now()); t.put("watch", Value::Null);
+        // What the delegate changed of the agent it found open, and a hand-over still to make (delegate/switch.rs).
+        match &change { Some(c) => { let at = t.i("queuedAt"); t.put("liveChange", c.json(at)); } None => { t.del("liveChange"); } }
         t.obj_mut("link").put("socket", socket.clone());
         t.put("mergeIntent", Value::Null); t.put("failure", Value::Null); t.put("expectedWake", Value::Null); t.put("turnOpen", false); t.put("waiting", Value::Null);
         if t.at("review").is_object() { t.obj_mut("review").put("stale", true); }

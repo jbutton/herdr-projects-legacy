@@ -69,14 +69,14 @@ Coordinator's closing line use them too):
 |---|---|
 | `add` | `proj/12: added`, or `proj/12: added, an agent is on it` with `--delegate` |
 | `describe`, a new title, `report` | `updated`, with what changed: `updated (description)`, `updated (title)`, `updated (done)` |
-| `delegate` | `started` |
+| `delegate` | `started`, and what it changed of an agent still open on other settings: `proj/12: started, an agent is on it. worker.agent changed: claude/claude-opus-5-5 → claude/sonnet: restarted with its conversation` ([a task whose agent is still open](live-agent.md)) |
 | `clear` | `removed`, and what it ended first: `proj/12: removed. Ended what it started: node …/vite.js (pid 812).` ([what it left running](disk-space.md#what-it-left-running)) |
 | `archive`, `restore` | `archived`, `restored` |
 | `archive --done [--repo NAME]` | `Archived 50 done tasks of mstars.`, and what it left out: `Left out: 1 done but pinned, 2 working.` |
 | `archive --repo NAME`, `restore --repo NAME` (`--on MACHINE`: another machine's) | `Archived mstars and its 6 tasks.`, `Restored mstars and its 6 tasks.`, and the tasks it stopped first ([archiving a project](board.md#archiving-a-project)) |
 | `approve` | `approved` |
 | `pin`, `unpin` (a task, a machine or a project; `--on MACHINE`: another machine's project) | `proj/12: pinned`, `vm-str: pinned`, `mstars on vm-b: unpinned` ([pins](pinned.md)) |
-| `stop` | `stopped`, and what it ended beside the agent: `proj/12: stopped. Ended what it started: bun …/check (pid 812).` |
+| `stop` | `stopped`, what it ended beside the agent, and the agent it keeps: `proj/12: stopped. Ended what it started: bun …/check (pid 812). Its agent (claude) stays open at rest: tell or delegate continues that conversation.` With `--end` its program is ended too ([stopping](stopping.md)) |
 
 `stop` interrupts the agent and keeps it, so a reply goes on, and ends what it started for the task: every process in
 its terminal below its shell but the agent and its helpers (an MCP server wired to it, and what a helper runs), the

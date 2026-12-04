@@ -3,6 +3,7 @@
 use super::launch::{again_prompt, agent_now, exists, resumable, start_agent, unsent_prompt};
 use super::rules::{first_prompt, turned_words};
 use super::config_lock::making;
+use super::{described, switch};
 use super::from::{base_ref, named_start, refuse_start};
 use super::worktree::{copy_includes, exclude_rule_dir, free_branch};
 use crate::agents::start_failed as sf;
@@ -82,7 +83,9 @@ fn delegate_steps(id: &str, g: &mut Guard, mut t: Task) -> Res<()> {
         t = g.set(|t| { let _ = r::starts_as(t); })?;
         let turned = turned_words(&t);
         t = g.set(|t| { t.put("stage", "working"); t.put("armedAt", now()); t.put("turnOpen", true); t.put("turnBy", "start"); t.del("researchTurned"); t.del("chatTurned"); })?;
-        flow::send::deliver(&t, &flow::send::with_tail(&t, &[turned, "Continue this task.".into()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n")), None, false)?;
+        let news = described::news(&t); // its description changed since it was given: the new one goes first
+        flow::send::deliver(&t, &described::with_news(&t, &flow::send::with_tail(&t, &[turned, "Continue this task.".into()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n"))), None, false)?;
+        if !news.is_empty() { g.set(described::sent)?; }
         return Ok(());
     }
     // Room on the disk first: on a nearly full one the task waits in the queue, not fails half-way (leftovers/room.rs).
@@ -157,7 +160,9 @@ fn delegate_steps(id: &str, g: &mut Guard, mut t: Task) -> Res<()> {
             }
         }
     }
-    // 3. The agent, in the workspace's root pane, then the task. A task whose agent ran before continues.
+    // 3. The agent, in the workspace's root pane, then the task. A task whose agent ran before continues. One whose
+    // delegate gave it another program is handed over to that one, with what was done (switch.rs).
+    if switch::due(&t) { if switch::take_over(id, g)? { return Ok(()); } t = g.check()?; }
     agent_now(g, t)?;
     // Research only or not is decided now, for this run, right before the program is started.
     let mut refusal = None;

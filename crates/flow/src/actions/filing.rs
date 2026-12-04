@@ -45,6 +45,11 @@ pub fn describe(id: &str, text: &str) -> Res<Task> {
         Ok(Change::Write)
     })
 }
+/// What `describe` adds to its reply while an agent is open on the task: it works from the description it was given
+/// until the board's next message to it, which starts with the new one (delegate/described.rs).
+pub fn old_description(t: &Task) -> &'static str {
+    if crate::delegate::described::changed(t) && flow::live_agent::live_agent(t).is_some() { " Its agent still has the old description: the next delegate or tell sends it the new one." } else { "" }
+}
 pub fn pin(id: &str) -> Res<Task> { let cur = find(id)?; update(cur.s("id"), |t| { assert_unarchived(t)?; let p = !t.b("pinned"); t.put("pinned", p); Ok(Change::Write) }) }
 /// Pinned (`on`) or not, whatever it was.
 pub fn set_pin(id: &str, on: bool) -> Res<Task> { let cur = find(id)?; update(cur.s("id"), |t| { assert_unarchived(t)?; t.put("pinned", on); Ok(Change::Write) }) }

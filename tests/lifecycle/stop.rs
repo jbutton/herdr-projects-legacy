@@ -19,6 +19,8 @@ fn working(w: &World, flags: Value) -> Obj {
     w.patch(|s| { let p = s["panes"].as_array_mut().unwrap().iter_mut().find(|p| p.s("pane_id") == t.at("link").s("pane")).unwrap(); for (k, v) in flags.as_object().unwrap() { p[k] = v.clone(); } });
     t
 }
+/// What a stop says of the agent it keeps (pub(super): stop_end.rs).
+pub(super) const KEPT: &str = "Its agent (claude) stays open at rest: tell or delegate continues that conversation.";
 fn killed(w: &World) -> Vec<i64> { w.state().arr("killed").iter().filter_map(|v| v.as_i64()).collect() }
 fn sleep_in(dir: &std::path::Path, env: &[(&str, &std::path::Path)]) -> Child {
     let mut c = Command::new("sleep");
@@ -54,9 +56,9 @@ fn a_command_the_agent_runs_is_ended_and_the_agent_and_its_helper_are_kept() {
     let said = sw::actions::talk::stop(t.s("id")).unwrap();
     assert_eq!(said.task.s("stage"), "stopped");
     assert_eq!(killed(&w), vec![3], "only the command: not the agent (1), not its MCP server (2)");
-    assert_eq!(said.msg, "Ended what it started: sleep 600 (pid 3).");
+    assert_eq!(said.msg, format!("Ended what it started: sleep 600 (pid 3). {KEPT}"));
     assert!(w.state().arr("panes").iter().any(|p| p.s("pane_id") == t.at("link").s("pane") && p.at("agent").is_object()), "the agent stays for a reply");
-    assert_eq!(sw::actions::talk::stopped(&format!("{}: stopped", t.s("id")), &said.msg), format!("{}: stopped. Ended what it started: sleep 600 (pid 3).", t.s("id")));
+    assert_eq!(sw::actions::talk::stopped(&format!("{}: stopped", t.s("id")), &said.msg), format!("{}: stopped. Ended what it started: sleep 600 (pid 3). {KEPT}", t.s("id")));
 }
 
 #[test]
@@ -66,21 +68,21 @@ fn what_a_helper_runs_in_the_agents_group_is_kept_with_it_and_a_command_beside_t
     let t = working(&w, json!({ "child": true, "helper": "uv" }));
     let said = sw::actions::talk::stop(t.s("id")).unwrap();
     assert_eq!(killed(&w), vec![3], "only the command: not uv (2), nor the MCP server it runs (6)");
-    assert_eq!(said.msg, "Ended what it started: sleep 600 (pid 3).");
+    assert_eq!(said.msg, format!("Ended what it started: sleep 600 (pid 3). {KEPT}"));
 }
 
 #[test]
-fn a_dev_server_in_a_group_of_its_own_is_ended_and_a_stop_with_nothing_started_says_only_stopped() {
+fn a_dev_server_in_a_group_of_its_own_is_ended_and_a_stop_with_nothing_started_says_only_that_its_agent_stays() {
     let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
     let t = working(&w, json!({ "tool": true }));
     let said = sw::actions::talk::stop(t.s("id")).unwrap();
-    assert_eq!((killed(&w), said.msg.as_str()), (vec![2], "Ended what it started: node …/dev-server.js (pid 2)."));
+    assert_eq!((killed(&w), said.msg), (vec![2], format!("Ended what it started: node …/dev-server.js (pid 2). {KEPT}")));
     drop(w);
     let w = world_with(Opts { repo: true, settings: json!({ "review.when": "never" }), ..Default::default() });
     let t = working(&w, json!({ "helper": true }));
     let said = sw::actions::talk::stop(t.s("id")).unwrap();
-    assert!(killed(&w).is_empty() && said.msg.is_empty(), "{:?} {}", killed(&w), said.msg);
-    assert_eq!(sw::actions::talk::stopped(&format!("{}: stopped", t.s("id")), &said.msg), format!("{}: stopped", t.s("id")));
+    assert!(killed(&w).is_empty() && said.msg == KEPT, "{:?} {}", killed(&w), said.msg);
+    assert_eq!(sw::actions::talk::stopped(&format!("{}: stopped", t.s("id")), &said.msg), format!("{}: stopped. {KEPT}", t.s("id")));
 }
 
 #[test]
@@ -192,7 +194,7 @@ fn what_runs_in_your_own_pane_of_its_space_is_never_ended_also_when_herdr_cannot
     w.patch(|s| s["paneGetFails"] = json!(true)); // herdr cannot say whether that pane is still there
     let said = sw::actions::talk::stop(t.s("id")).unwrap();
     assert!(yours.try_wait().unwrap().is_none() && !said.msg.contains(&format!("pid {})", yours.id())), "{}", said.msg);
-    assert_eq!(said.msg, "Ended what it started: sleep 600 (pid 3).");
+    assert_eq!(said.msg, format!("Ended what it started: sleep 600 (pid 3). {KEPT}"));
     // nor what runs in it at all: then what runs from its folders is named, not ended
     w.patch(|s| { let p = s["panes"].as_array_mut().unwrap().iter_mut().find(|p| p.s("pane_id") == mine).unwrap(); p["infoFails"] = json!(true); });
     let said = sw::actions::talk::stop(t.s("id")).unwrap();

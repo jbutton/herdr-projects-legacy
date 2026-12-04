@@ -97,7 +97,10 @@ pub fn problems_in(scope: &Scope) -> Vec<String> {
     }
     out
 }
-pub fn show_text(scope: &Scope) -> String {
+pub fn show_text(scope: &Scope) -> String { show_text_with(scope, "") }
+/// The same, with `live` (one task's agent open on another program or model than worker.agent gives now, in words:
+/// flow/live_agent.rs) on a line of its own under worker.agent's.
+pub fn show_text_with(scope: &Scope, live: &str) -> String {
     let list = rows(scope);
     let task = scope.task;
     let wide = list.iter().map(|r| r.name.len()).max().unwrap_or(0);
@@ -105,9 +108,11 @@ pub fn show_text(scope: &Scope) -> String {
     let head = match task { Some(t) => format!("{}: every setting, and the place it came from (* = this task's own)", t.s("id")),
         None if scope.coord.is_some() => format!("{}: every setting, and the place it came from (* = its own)", super::coord::entry_words(&scope.coord.as_ref().unwrap().key).trim_end_matches(" own").trim_end_matches("'s")),
         None if !scope.repo.is_empty() => format!("Your entry for {} (* = said there)", scope.repo), None => "Your settings (* = changed by you)".into() };
-    let mut lines: Vec<String> = list.iter().map(|r| {
+    let mut lines: Vec<String> = list.iter().flat_map(|r| {
         let v: String = say(&r.value).split('\n').map(|l| l.trim()).collect::<Vec<_>>().join(" / ");
-        format!("{} {:<wide$}  {:<val$}  {}{}", if r.own { "*" } else { " " }, r.name, v, if r.note.is_empty() { &r.from } else { &r.note }, if r.later.is_empty() { String::new() } else { format!(" · {}", r.later) })
+        let row = format!("{} {:<wide$}  {:<val$}  {}{}", if r.own { "*" } else { " " }, r.name, v, if r.note.is_empty() { &r.from } else { &r.note }, if r.later.is_empty() { String::new() } else { format!(" · {}", r.later) });
+        let under = (r.name == "worker.agent" && !live.is_empty()).then(|| format!("  {:<wide$}  {live}", ""));
+        std::iter::once(row).chain(under)
     }).collect();
     let bad = problems(task);
     if let Some(t) = task.filter(|t| !t.arr("attempts").is_empty()) {

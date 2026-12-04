@@ -197,8 +197,8 @@ fn run_one(job: Job) -> Done {
             Job::Describe { id, text } => {
                 let t = crate::store::tasks::find(&id)?;
                 let desc = if t.b("description") { format!("{}\n\n{text}", t.s("description")) } else { text };
-                filing::describe(&id, &desc)?;
-                green(format!("{id}: updated (description)"))
+                let t = filing::describe(&id, &desc)?;
+                green(format!("{id}: updated (description){}", filing::old_description(&t)))
             }
             Job::Dispatch { machine, text, delegate, about, to } => super::job_far::dispatch(machine, text, delegate, about, to),
             Job::StopDispatch { id } => { crate::watcher::stop_dispatch(&id); Done::say("Stopped.", Ink::Yellow) }

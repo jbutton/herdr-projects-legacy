@@ -160,3 +160,10 @@ each. This copy makes no version tags yet, so the list is one section.
   `tailscale` at all, and leaves the web UI's link as it is; a change counts for the next link, without restarting
   herdr.
   ([#51](https://github.com/jbutton/herdr-projects-legacy/pull/51))
+- Delegating a task whose agent is still open applies `worker.agent` as it reads now: another model of the same program
+  restarts the agent on it in its own conversation, another program takes the task over with the hand-over prompt, and
+  the delegate and the task's log say what changed. An agent in a turn, or one that will not end, refuses the delegate
+  and nothing changes. Until then `show` and `details` say what the live agent runs. `stop` says the agent stays open,
+  and `stop --end` ends its program too, so the next delegate starts it with the current settings. A description
+  changed with `describe` reaches an open agent with the next delegate or `tell`, once.
+  ([#52](https://github.com/jbutton/herdr-projects-legacy/pull/52))

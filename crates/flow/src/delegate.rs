@@ -2,10 +2,12 @@
 //! delegated task is one herdr worktree workspace with its agent pane in it; herdr does the running. One part per file
 //! in delegate/: where a worktree starts, the rules and the first prompt, starting the program, and the jobs.
 pub mod config_lock;
+pub mod described;
 pub mod from;
 pub mod jobs;
 pub mod launch;
 pub mod rules;
+pub mod switch;
 pub mod worktree;
 pub use jobs::{delegate_job, reopen, restart_job};
 pub use launch::{agent_name, launch_extras, resumable, start_agent};

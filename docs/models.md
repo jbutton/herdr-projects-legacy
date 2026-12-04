@@ -73,6 +73,9 @@ gpt-6.1-sol, gpt-6-astra, gpt-6-sol, … (codex's own list for that sign-in). Wr
   Claude model newer than that table is refused until the board is updated. Its short name (`claude/opus`) always means
   the newest of its kind.
 
+A task whose agent is still open is given a changed model or program when it is next delegated: [a task whose agent is
+still open](live-agent.md).
+
 ### A model refused while the agent works
 
 A name can still be refused when the agent runs: one written in a settings file by hand (only a value being set is

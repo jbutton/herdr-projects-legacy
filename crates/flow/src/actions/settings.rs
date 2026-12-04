@@ -5,7 +5,7 @@ use crate::json::*;
 use crate::store::repos::known_repos;
 use crate::store::settings::change::{set_value, unset_value};
 use crate::store::settings::lookup::Scope;
-use crate::store::settings::show::{problems, rows, show_text};
+use crate::store::settings::show::{problems, rows, show_text_with};
 use crate::store::settings::values::{check, say};
 use crate::store::tasks::{find, get};
 
@@ -31,7 +31,11 @@ pub fn settings_command(cmd: &str, pos: &[String], w: &Where, value: Option<Valu
         let mut bad = problems(task.as_ref());
         bad.extend(keys.iter().cloned());
         let more = if keys.is_empty() { String::new() } else { format!("\n\nYour keys not counted (the key keeps its own chord):\n{}", keys.iter().map(|k| format!("  {k}")).collect::<Vec<_>>().join("\n")) };
-        return Ok((json!({ "settings": list, "problems": bad }), format!("{}{more}", show_text(&scope))));
+        // One task's agent open on another program or model than worker.agent gives now (flow/live_agent.rs).
+        let live = task.as_ref().map(crate::flow::live_agent::live_line).unwrap_or_default();
+        let mut v = json!({ "settings": list, "problems": bad });
+        if !live.is_empty() { v["liveAgent"] = json!(live); }
+        return Ok((v, format!("{}{more}", show_text_with(&scope, &live))));
     }
     let Some(name) = pos.get(1) else { crate::fail!("{cmd} needs a setting's name. `herdr-projects show` lists them all.") };
     let r = if cmd == "set" {
