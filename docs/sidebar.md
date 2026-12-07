@@ -19,7 +19,7 @@ To get all three rows, let the board add its sidebar rows to Herdr's config on i
 
 ```
  ◐ HSW-152 Show automations in the m…      1. Herdr's dot, the task's number and title
-   agent · working · R#1 PR#113 · 6m       2. who is on it, where it stands, review round, pull request, tags, time
+   ◓ · agent · working · R#1 PR#113 · 6m   2. the turning mark, who is on it, where it stands, review round, pull request, tags, time
    8% 16m                                  3. the percent and the time to go
 ```
 
@@ -56,6 +56,21 @@ From the one list of status words (`crates/core/src/status_words.rs`):
   `[research]`, `[auto]`), and last the row's time: `6m` for how long it has worked, `2m ago` for how long it has waited.
 - The time is by the minute (`<1m` before the first): Herdr shows what it was last told, and the board does not write
   every second. It stands last, so a narrow sidebar cuts it first.
+
+### The turning mark
+
+Row 2 starts with a mark that turns while someone works on the entry: a yellow moon (`◐ ◓ ◑ ◒`) while the task's agent,
+its reviewer or a coordinator works, a grey arc (`◜ ◝ ◞ ◟`) while the board runs its own step (starting, setting up,
+checking, pushing, merging). Nobody at work, no mark. Herdr's own dot reads only the pane, so a task the board checks has
+an idle dot; this mark says something still happens.
+
+- Only the entry of whoever works: while the reviewer works, the reviewer's entry turns and the agent's does not.
+- Herdr draws no animation, so the board writes the next frame about once a second, as the `activity` token. Each frame
+  lives four seconds: once nothing ticks (the board and herdr's hook closed), the mark goes by itself.
+- Its colours are the theme's yellow and light grey, as on the board, written into the plugin's sidebar rows: Herdr
+  takes only `#rrggbb` there. A theme changed later shows when the rows are next brought up to date, at Herdr's start
+  or when the board opens.
+- [`board.sidebarSpin`](settings.md) off: the mark stands still, its first frame, and is taken off when the work ends.
 
 ### Row 3: the numbers, bare
 
@@ -111,10 +126,12 @@ entry: its space, its tab, its name.
 - **The Coordinator's first row reads `~ · Coordinator`**, not `Coordinator` alone. It lives in a tab of the home space,
   and a sidebar row can hide a value only by the value itself: hiding `~` would hide it for every agent of yours in the
   home space.
-- **No marks of the board's own.** The row's `?`, `!`, `◑`, `◇`, `◷` and `◆` cannot be drawn: an entry's icon is Herdr's
-  state icon, which only Herdr's own five states have. The words carry it.
-- **No colour by status.** Herdr can colour a value by rules on its text, set in your config. The plugin's rows only dim
-  the Coordinator's message, as the board greys it.
+- **No marks of the board's own in the icon's place.** The row's `?`, `!`, `◑`, `◇`, `◷` and `◆` cannot be drawn there:
+  an entry's icon is Herdr's state icon, which only Herdr's own five states have. The words carry it, and the
+  [turning mark](#the-turning-mark) beside them says who works.
+- **Colour only by a value's own text, and only as `#rrggbb`.** Herdr colours a value by rules on its text, set in your
+  config; a named colour (`yellow`) is refused. The plugin's rows colour the turning mark's frames and dim the
+  Coordinator's message, as the board greys it.
 - **No bar.** The percent and time to go are there; the row's bar is not.
 - **Not in the collapsed sidebar or a phone-width window.** Those keep Herdr's own compact layouts, which sidebar rows do
   not change (Herdr's configuration page says so; not tried here).

@@ -8,6 +8,7 @@
 //! that is no longer the task's (herdr hands their ids out again), nor ever into a coordinator's.
 use super::live::{owns_pane, saved};
 use super::sidebar_entry::{entry_of, reviewer_entry, task_name, Entry};
+use super::sidebar_spin::{forget, turn};
 use super::task::is_agent_task;
 use crate::herdr::cli::{args, current_socket, same_socket, session_name};
 use crate::herdr::Herdr;
@@ -28,7 +29,13 @@ fn pane_args(e: &Entry, title: &str) -> Vec<String> {
     a.extend(token("summary", &e.line)); a.extend(token("progress", &e.progress)); a.extend(args(&["--clear-token", "eta"]));
     a
 }
-fn clear_args() -> Vec<String> { args(&["--clear-state-labels", "--clear-display-agent", "--clear-title", "--clear-token", "summary", "--clear-token", "progress", "--clear-token", "eta"]) }
+fn clear_args() -> Vec<String> { args(&["--clear-state-labels", "--clear-display-agent", "--clear-title", "--clear-token", "summary", "--clear-token", "progress", "--clear-token", "eta", "--clear-token", super::sidebar_spin::TOKEN]) }
+/// The turning mark of a task's panes, the agent's and the reviewer's (sidebar_spin.rs): never a coordinator's pane.
+fn turn_marks(t: &Obj, socket: &str, now: i64, theirs: &std::collections::HashSet<String>) {
+    let (pane, rv) = (t.at("link").s("pane"), t.at("link").at("reviewer").s("pane"));
+    if !theirs.contains(pane) { turn(socket, pane, entry_of(t, "", now).spin, now); }
+    if !rv.is_empty() && !theirs.contains(rv) { turn(socket, rv, reviewer_entry(t, now).spin, now); }
+}
 type Write = (String, Value, Box<dyn Fn() -> bool>);
 /// What a task's panes and space are to say: [key, what is written there, how].
 fn wanted(t: &Obj, now: i64) -> Vec<Write> {
@@ -110,6 +117,7 @@ pub fn sync_sidebar(tasks: &[Obj], socket: Option<&str>, now: i64) {
             list.push((format!("w|{socket}|{ws}"), json!(["", ""]), Box::new(move || api.call(args(&["workspace", "report-metadata", &ws, "--source", SOURCE, "--clear-token", "summary", "--clear-token", "progress"])).is_ok())));
         }
     }
+    let mut theirs = coordinators(&socket);
     for t in &all {
         if !is_agent_task(t) || !same_socket(t.at("link").s("socket"), &socket) { continue; }
         let live = t.at("live");
@@ -119,10 +127,10 @@ pub fn sync_sidebar(tasks: &[Obj], socket: Option<&str>, now: i64) {
         if !told(t) || !live.is_object() || live.b("gone") || live.b("down") || live.b("away") { continue; }
         if forgotten(seen.get(&format!("e|{socket}|{}", t.at("link").s("pane"))), live.at("pane")) { lost = true; }
         list.extend(wanted(t, now));
+        turn_marks(t, &socket, now, &theirs);
     }
     // herdr restarted: it kept none of what was written, so all of it is written again.
     if lost && due(&format!("sidebar-again-{}", session_name(&socket)), 10000) { seen.retain(|k, _| k.split('|').nth(1) != Some(socket.as_str())); }
-    let mut theirs = coordinators(&socket);
     list.retain(|(k, _, _)| !theirs.contains(target(k)));
     let mut changed = write(&list, &mut seen) || lost;
     theirs.extend(gone);
@@ -135,7 +143,7 @@ pub fn sync_sidebar(tasks: &[Obj], socket: Option<&str>, now: i64) {
             if parts.len() < 3 || parts[1] != socket || keep.contains(&key) || parts[0] == "c" { continue; }
             // A coordinator's now, or no longer the task's: what it says is not the board's to take off.
             if theirs.contains(parts[2]) { seen.shift_remove(&key); changed = true; continue; }
-            if parts[0] == "e" { api.metadata(parts[2], &clear_args()); }
+            if parts[0] == "e" { api.metadata(parts[2], &clear_args()); forget(&socket, parts[2]); }
             if parts[0] == "w" { let _ = api.call(args(&["workspace", "report-metadata", parts[2], "--source", SOURCE, "--clear-token", "summary", "--clear-token", "progress"])); }
             seen.shift_remove(&key);
             changed = true;
@@ -153,6 +161,7 @@ pub fn tell_pane(socket: &str, pane: &str, entry: &Entry, have: &Value) {
     let (api, p, e) = (Herdr::new(Some(socket.to_string())), pane.to_string(), entry.clone());
     let w: Vec<Write> = vec![(key, json!(entry), Box::new(move || api.metadata(&p, &pane_args(&e, &e.name)).is_some()))];
     if write(&w, &mut seen) { let _ = write_json(&sidebar_file(), &Value::Object(seen)); }
+    turn(socket, pane, entry.spin, crate::clock::now());
 }
 /// What `tell_sidebar` says of a task: its entry by what was saved alone.
 pub fn entry_now(t: &Obj, now: i64) -> Entry { entry_of(&saved(t), "", now) }

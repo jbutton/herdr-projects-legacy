@@ -167,3 +167,9 @@ each. This copy makes no version tags yet, so the list is one section.
   and `stop --end` ends its program too, so the next delegate starts it with the current settings. A description
   changed with `describe` reaches an open agent with the next delegate or `tell`, once.
   ([#52](https://github.com/jbutton/herdr-projects-legacy/pull/52))
+- Herdr's sidebar shows who is at work: a mark at the start of an entry's second row turns while the agent or its
+  reviewer works (a yellow moon) or the board runs its own step, such as its check (a grey arc), so an entry no longer
+  looks idle while the board checks it. `board.sidebarSpin` off keeps it still. A Coordinator you started again by
+  typing into its pane no longer stays "could not be started" in the sidebar and on the board: once its program runs
+  and nothing of yours waits to go in, the old error goes.
+  ([#54](https://github.com/jbutton/herdr-projects-legacy/pull/54))

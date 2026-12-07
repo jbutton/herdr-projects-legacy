@@ -22,8 +22,9 @@ fn block(what: &str, arg: &str) -> String {
         "key" => format!("[[keys.command]]\nkey = \"{arg}\"\ntype = \"plugin_action\"\ncommand = \"herdr-projects.open\"\ndescription = \"work board\""),
         // Row 1: herdr's dot, the machine where there is more than one, and the space's name, which for a task is its
         // number and title (flow/sidebar.rs); the tab's name too, but not a task's own tabs. Row 2: who is on it and
-        // where it stands. Row 3: what it says, its percent and time left.
-        _ => format!("[ui.sidebar.agents]\nrows = [[\"state_icon\", \"machine\", \"workspace\", {{ token = \"tab\", rules = [{{ equals = \"{AGENT_TAB}\", hide = true }}, {{ starts_with = \"Reviewer #\", hide = true }}] }}], [\"agent\"], [{{ token = \"$summary\", dim = true }}, \"$progress\"]]\n\n[ui.sidebar.spaces]\nrows = [[\"state_icon\", \"workspace\"], [\"branch\", \"git_status\"], [{{ token = \"$summary\", dim = true }}, \"$progress\"]]"),
+        // where it stands, after the turning mark of whoever works (flow/sidebar_spin.rs). Row 3: what it says, its
+        // percent and time left.
+        _ => format!("[ui.sidebar.agents]\nrows = [[\"state_icon\", \"machine\", \"workspace\", {{ token = \"tab\", rules = [{{ equals = \"{AGENT_TAB}\", hide = true }}, {{ starts_with = \"Reviewer #\", hide = true }}] }}], [{}, \"agent\"], [{{ token = \"$summary\", dim = true }}, \"$progress\"]]\n\n[ui.sidebar.spaces]\nrows = [[\"state_icon\", \"workspace\"], [\"branch\", \"git_status\"], [{{ token = \"$summary\", dim = true }}, \"$progress\"]]", crate::flow::sidebar_spin::row_value()),
     }
 }
 pub fn block_text(what: &str, arg: &str) -> String { format!("{}\n{}\n{}", begin(what), block(what, arg), end(what)) }
