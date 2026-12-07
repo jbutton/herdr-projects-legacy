@@ -125,3 +125,22 @@ fn a_stop_asked_for_while_a_message_is_going_in_holds_back_the_ones_still_waitin
     sw::clock::advance(5); tell(&w, "three"); drain();
     assert_eq!(last_lines(&w), vec!["two", "three"]);
 }
+#[test]
+fn an_error_from_before_goes_once_its_program_runs_in_its_pane_words_left_unsent_stay() {
+    let w = coord_world_with(json!({}));
+    let so = w.socket.clone();
+    tell(&w, "first"); drain();
+    assert_eq!(agents(&w).len(), 1);
+    // A message that found no program in its pane, and you started it again by typing into it yourself: no pump clears it.
+    let gone = "the agent's program is not running in its pane: nothing was typed";
+    state::change(&so, |c| { c.put("error", gone); true }).unwrap();
+    assert_eq!(look(&so).error, gone);
+    tick(&so);
+    assert!(!get(&w).b("error"), "{:?}", get(&w));
+    assert!(look(&so).error.is_empty());
+    // Words left unsent in its box are not past: they still wait there.
+    let unsent = sw::status_words::COORDINATOR_UNSENT;
+    state::change(&so, |c| { c.put("error", unsent); true }).unwrap();
+    tick(&so);
+    assert_eq!(get(&w).s("error"), unsent);
+}
