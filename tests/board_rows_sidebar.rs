@@ -1,7 +1,9 @@
 //! herdr's sidebar, a small copy of the board's row: at every stage an entry's three rows are the row's number and
 //! title, who is on it and where it stands (with the row's review tag and pull request), and the row's numbers bare
 //! (`8% 16m`, never "left"), never its second line; the reviewer's own entry, the time by the minute, the tags,
-//! herdr's 80 characters, and the Coordinator's entry.
+//! herdr's 80 characters, and the Coordinator's entry. And the turning mark at the start of row 2: on the entry of
+//! whoever works and no other, a frame on per write and at most about one a second, still with `board.sidebarSpin` off, and
+//! the config block's row, which herdr itself accepts.
 use crate::common;
 use common::*;
 use serde_json::{json, Value};
@@ -9,6 +11,7 @@ use sw::board::state::State;
 use sw::board::theme::Theme;
 use sw::board::view::row::{row, row_layout};
 use sw::flow::sidebar_entry::{coordinator_entry, entry_of, reviewer_entry, task_name, Entry, CAP};
+use sw::flow::sidebar_spin::{frames, next, row_value, spin_args, Shown, Spin, AGENT_FRAMES, BOARD_FRAMES};
 use sw::json::*;
 use sw::shown::row_says::{row_fields, sentence};
 use sw::shown::states::as_row;
@@ -102,7 +105,79 @@ fn herdrs_sidebar_every_stage_the_entrys_three_rows_are_the_board_rows_number_an
     // (The Rust entry takes the state's words as the Coordinator's sidebar has them: coordinator_stands.)
     let stands = |state: &str| sw::status_words::coordinator_stands(state, "");
     let c = coordinator_entry(&stands("idle"), 0, "Done.\nBoth tasks are added.");
-    assert_eq!(c, Entry { name: "Coordinator".into(), place: "Coordinator · idle".into(), stands: "Coordinator · idle".into(), age: String::new(), line: "Done. Both tasks are added.".into(), progress: String::new() });
+    assert_eq!(c, Entry { name: "Coordinator".into(), place: "Coordinator · idle".into(), stands: "Coordinator · idle".into(), age: String::new(), line: "Done. Both tasks are added.".into(), progress: String::new(), spin: None });
     assert_eq!(coordinator_entry(&stands("working"), 2, "").stands, "Coordinator · working · 2 messages wait to be sent");
     assert_eq!(coordinator_entry(&stands("blocked"), 0, "").stands, "Coordinator · asks you");
+}
+
+#[test]
+fn the_mark_turns_on_the_entry_of_whoever_works_and_on_no_other() {
+    let w = world();
+    let id = w.add("Show automations in the main list");
+    let base = with(&task(&id), json!({ "agent": "claude", "app": "claude", "link": { "pane": "w1:p1", "socket": "x" } }));
+    let now = sw::clock::now();
+    let cases = [
+        (json!({ "stage": "working", "state": "working" }), Some(Spin::Agent), None),
+        (json!({ "stage": "checking", "state": "working" }), Some(Spin::Board), Some(Spin::Board)),
+        (json!({ "stage": "merging", "state": "working" }), Some(Spin::Board), Some(Spin::Board)),
+        // under review: the reviewer works, the agent's own entry stands still
+        (json!({ "stage": "reviewing", "state": "working", "reviewRound": 1 }), None, Some(Spin::Agent)),
+        (json!({ "stage": "asks", "state": "blocked", "kind": "question" }), None, None),
+        (json!({ "stage": "stopped", "state": "idle" }), None, None),
+        (json!({ "stage": "done", "state": "done" }), None, None),
+    ];
+    for (patch, agent, reviewer) in cases {
+        let t = with(&base, patch.clone());
+        assert_eq!(entry_of(&t, "", now).spin, agent, "agent's: {patch}");
+        assert_eq!(reviewer_entry(&t, now).spin, reviewer, "reviewer's: {patch}");
+    }
+    assert_eq!(coordinator_entry("working", 0, "").spin, Some(Spin::Agent));
+    assert_eq!(coordinator_entry("idle", 0, "").spin, None);
+    drop(w);
+}
+
+#[test]
+fn each_write_moves_the_mark_on_a_frame_at_most_about_once_a_second_and_takes_it_off_once_nobody_works() {
+    let a = |at: usize, when: i64| Shown { spin: Spin::Agent, at, when };
+    // The first frame, then one on per write a second apart; a writer a little early still turns it; a quicker one waits.
+    assert_eq!(next(None, Some(Spin::Agent), 0, true), Some(Some(a(0, 0))));
+    assert_eq!(next(Some(a(0, 0)), Some(Spin::Agent), 990, true), Some(Some(a(1, 990))));
+    assert_eq!(next(Some(a(1, 990)), Some(Spin::Agent), 1300, true), None);
+    assert_eq!(next(Some(a(3, 0)), Some(Spin::Agent), 2000, true), Some(Some(a(0, 2000))), "round again");
+    // A writer every 2 s (a coordinator's) turns it a frame at a time, never skipping one.
+    assert_eq!(next(Some(a(1, 0)), Some(Spin::Agent), 2000, true), Some(Some(a(2, 2000))));
+    // The board takes over: its own mark, from its first frame.
+    assert_eq!(next(Some(a(2, 0)), Some(Spin::Board), 100, true), Some(Some(Shown { spin: Spin::Board, at: 0, when: 100 })));
+    // Nobody works: taken off once; never on a pane that had no mark.
+    assert_eq!(next(Some(a(2, 0)), None, 5000, true), Some(None));
+    assert_eq!(next(None, None, 5000, true), None);
+    // Off: the first frame, written once, to stay.
+    assert_eq!(next(None, Some(Spin::Agent), 0, false), Some(Some(a(0, 0))));
+    assert_eq!(next(Some(a(0, 0)), Some(Spin::Agent), 60_000, false), None);
+    assert_eq!(spin_args(Some(a(0, 0)), false), vec!["--token", "activity=◐"]);
+    // Turning, each frame lives a few seconds, so a mark nobody turns goes by itself.
+    assert_eq!(spin_args(Some(Shown { spin: Spin::Board, at: 2, when: 0 }), true), vec!["--token", "activity=◞", "--ttl-ms", "4000"]);
+    assert_eq!(spin_args(None, true), vec!["--clear-token", "activity"]);
+    // Every frame is one cell, and the two marks share none.
+    for f in AGENT_FRAMES.iter().chain(BOARD_FRAMES.iter()) { assert_eq!(sw::text::width(f), 1, "{f}"); }
+    assert!(frames(Spin::Agent).iter().all(|f| !frames(Spin::Board).contains(f)));
+}
+
+#[test]
+fn the_row_colours_each_frame_in_the_themes_colours_and_herdr_accepts_the_block() {
+    let w = world();
+    let v = row_value();
+    // herdr's default theme, Catppuccin: its yellow for an agent, its light grey for the board.
+    assert!(v.starts_with("{ token = \"$activity\", rules = [{ equals = \"◐\", fg = \"#f9e2af\", bold = true }"), "{v}");
+    assert!(v.contains("{ equals = \"◟\", fg = \"#a6adc8\" }"), "{v}");
+    let block = sw::extras::block_text("sidebar", "");
+    assert!(block.contains(&format!("[{v}, \"agent\"]")), "{block}");
+    // The block parses as TOML; where herdr is installed, herdr's own check takes it.
+    let file = w.base.join("herdr-check.toml");
+    std::fs::write(&file, format!("{block}\n")).unwrap();
+    assert!(block.split_once('\n').unwrap().1.parse::<toml::Table>().is_ok());
+    if let Ok(o) = std::process::Command::new("herdr").args(["config", "check"]).env("HERDR_CONFIG_PATH", &file).output() {
+        assert!(o.status.success(), "{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    }
+    drop(w);
 }

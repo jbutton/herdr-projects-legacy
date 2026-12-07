@@ -11,6 +11,7 @@ use crate::shown::words::left;
 use crate::status_words::{coordinator_status, who, COORDINATOR};
 use crate::store::keys::{repo_keys, tag_of};
 use crate::store::settings::values::agent_of;
+use super::sidebar_spin::Spin;
 
 /// herdr keeps 80 characters of a name or a token (checked on 0.9.3): what is longer is cut here, with "…".
 pub const CAP: usize = 80;
@@ -24,7 +25,7 @@ pub fn task_name(t: &Obj) -> String {
 }
 /// One entry: rows 1, 2 and 3 of a task in herdr's sidebar. `line` is only ever the Coordinator's: a task's is empty.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
-pub struct Entry { pub name: String, #[serde(rename = "where")] pub place: String, pub stands: String, pub age: String, pub line: String, pub progress: String }
+pub struct Entry { pub name: String, #[serde(rename = "where")] pub place: String, pub stands: String, pub age: String, pub line: String, pub progress: String, pub spin: Option<Spin> }
 /// `t`: a task as the board shows it. `who_is`: whose entry it is, where that is not the task's agent.
 pub fn entry_of(t: &Obj, who_is: &str, now: i64) -> Entry {
     let r = as_row(t);
@@ -34,6 +35,8 @@ pub fn entry_of(t: &Obj, who_is: &str, now: i64) -> Entry {
     // An agent that took over from another is named: `agent codex · working`, `reviewer pi · under review`.
     let whose = if !who_is.is_empty() { who_is.to_string() } else if at_who == who::REVIEWER { who::AGENT.into() } else { at_who.clone() };
     let took = if whose == who::REVIEWER { agent_of(t.s("reviewerOn")).kind } else if whose == who::AGENT && t.b("on") { t.t("agent") } else { String::new() };
+    // The turning mark: on the entry of whoever works (the agent's while the reviewer works is still), or the board's step.
+    let spin = if at_who == who::BOARD { Some(Spin::Board) } else if (at_who == who::AGENT || at_who == who::REVIEWER) && whose == at_who { Some(Spin::Agent) } else { None };
     let first = [whose, took].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
     let place = [first, at_stand].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(SEP);
     let tagsets = [f.review.text(), f.pr.text()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
@@ -42,7 +45,7 @@ pub fn entry_of(t: &Obj, who_is: &str, now: i64) -> Entry {
     let eta = if f.eta.text().is_empty() { String::new() } else { left(r.i("eta")) };
     // The row's time, by the minute: herdr shows what it was last told, so seconds would be a write a second.
     let age = if r.b("at") { format!("{}{}", if f.elapsed.ends_with('s') { "<1m".to_string() } else { f.elapsed.clone() }, if f.ago { " ago" } else { "" }) } else { String::new() };
-    Entry { name: task_name(t), place, stands: cut(&words(&stands)), age, line: String::new(), progress: [f.percent.text(), eta].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ") }
+    Entry { name: task_name(t), place, stands: cut(&words(&stands)), age, line: String::new(), progress: [f.percent.text(), eta].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" "), spin }
 }
 pub fn reviewer_entry(t: &Obj, now: i64) -> Entry { entry_of(t, who::REVIEWER, now) }
 /// The Coordinator's: its name and where it stands as the line above the board's box says it, and its last message.
@@ -50,5 +53,6 @@ pub fn coordinator_entry(state_word: &str, waiting: usize, said: &str) -> Entry 
 /// Any coordinator's, under its own name ("vm-str coordinator").
 pub fn named_coordinator_entry(name: &str, state_word: &str, waiting: usize, said: &str) -> Entry {
     let place = format!("{name}{SEP}{}", coordinator_status(state_word, waiting));
-    Entry { name: name.into(), stands: cut(&place), place, age: String::new(), line: cut(&words(said)), progress: String::new() }
+    let spin = (state_word == crate::status_words::words::WORKING).then_some(Spin::Agent);
+    Entry { name: name.into(), stands: cut(&place), place, age: String::new(), line: cut(&words(said)), progress: String::new(), spin }
 }
