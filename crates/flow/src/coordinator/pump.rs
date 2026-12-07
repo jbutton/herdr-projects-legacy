@@ -28,10 +28,11 @@ use crate::status_words::COORDINATOR_UNSENT as UNSENT;
 fn up(socket: &str) -> bool { crate::herdr::cli::fake().is_some() || socket_exists(socket) }
 fn mine(c: &Obj) -> bool { c.at("pump").i("pid") == std::process::id() as i64 }
 /// An error from a start or a message that failed, while herdr names an agent in its pane now (you started it again by
-/// typing into it, or it came back): that error is past, and kept it would say "could not be started" of a Coordinator at
-/// work. Words left unsent are no such error: they still wait in its box.
+/// typing into it, or it came back) and nothing of yours waits to go in: that error is past, and kept it would say "could
+/// not be started" of a Coordinator at work. With words still waiting it stays: dropped, the tick would try them again
+/// every few seconds. Words left unsent in its box are no such error either.
 fn running_past_error(co: &Co, c: &Obj) -> bool {
-    if !c.b("error") || c.s("error") == UNSENT || !c.b("pane") || pumping(c) || !up(&co.socket) { return false; }
+    if !c.b("error") || c.s("error") == UNSENT || !c.b("pane") || pumping(c) || !c.arr("queue").is_empty() || c.b("typed") || !up(&co.socket) { return false; }
     Herdr::new(Some(co.socket.clone())).agent_get(c.s("pane")).ok().flatten().is_some()
 }
 fn said_in(co: &Co, mark: &Value, text: &str) -> Option<bool> {
@@ -59,7 +60,7 @@ pub fn tick(co: impl Into<Co>) {
     if let Some(x) = &c { if x.b("typed") && x.b("pane") && up(&co.socket) && !(pumping(x) && !mine(x)) { look_typed(co, x); } }
     // Brought back by herdr in an older conversation of its line: restarted on the newest (follow.rs).
     if let Some(x) = &c { if up(&co.socket) { super::follow::check(co, x); c = get(co); } }
-    if let Some(x) = &c { if running_past_error(co, x) { let _ = change(co, |c| { if c.s("error") == UNSENT { return false; } c.put("error", ""); true }); c = get(co); } }
+    if let Some(x) = &c { if running_past_error(co, x) { let _ = change(co, |c| { if c.s("error") == UNSENT || !c.arr("queue").is_empty() { return false; } c.put("error", ""); true }); c = get(co); } }
     let Some(c) = c else { return };
     if (c.arr("queue").is_empty() && !c.b("want")) || (pumping(&c) && !mine(&c)) || !up(&co.socket) { return; }
     if c.b("stopped") && !c.b("want") { return; } // stopped stays stopped, also with words still waiting

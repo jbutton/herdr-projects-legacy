@@ -151,13 +151,16 @@ fn each_write_moves_the_mark_on_a_frame_at_most_about_once_a_second_and_takes_it
     // Nobody works: taken off once; never on a pane that had no mark.
     assert_eq!(next(Some(a(2, 0)), None, 5000, true), Some(None));
     assert_eq!(next(None, None, 5000, true), None);
-    // Off: the first frame, written once, to stay.
+    // Off: the first frame, standing still, but written again as often: never left stuck or gone by another process.
     assert_eq!(next(None, Some(Spin::Agent), 0, false), Some(Some(a(0, 0))));
-    assert_eq!(next(Some(a(0, 0)), Some(Spin::Agent), 60_000, false), None);
-    assert_eq!(spin_args(Some(a(0, 0)), false), vec!["--token", "activity=◐"]);
-    // Turning, each frame lives a few seconds, so a mark nobody turns goes by itself.
-    assert_eq!(spin_args(Some(Shown { spin: Spin::Board, at: 2, when: 0 }), true), vec!["--token", "activity=◞", "--ttl-ms", "4000"]);
-    assert_eq!(spin_args(None, true), vec!["--clear-token", "activity"]);
+    assert_eq!(next(Some(a(0, 0)), Some(Spin::Agent), 500, false), None);
+    assert_eq!(next(Some(a(0, 0)), Some(Spin::Agent), 1000, false), Some(Some(a(0, 1000))));
+    // Turned off while it turned: back to the first frame, still written again.
+    assert_eq!(next(Some(a(2, 0)), Some(Spin::Agent), 1000, false), Some(Some(a(0, 1000))));
+    // Each frame lives a few seconds (herdr's TTL is per token), so a mark nobody writes goes by itself, on or off.
+    assert_eq!(spin_args(Some(a(0, 0))), vec!["--token", "activity=◐", "--ttl-ms", "4000"]);
+    assert_eq!(spin_args(Some(Shown { spin: Spin::Board, at: 2, when: 0 })), vec!["--token", "activity=◞", "--ttl-ms", "4000"]);
+    assert_eq!(spin_args(None), vec!["--clear-token", "activity"]);
     // Every frame is one cell, and the two marks share none.
     for f in AGENT_FRAMES.iter().chain(BOARD_FRAMES.iter()) { assert_eq!(sw::text::width(f), 1, "{f}"); }
     assert!(frames(Spin::Agent).iter().all(|f| !frames(Spin::Board).contains(f)));

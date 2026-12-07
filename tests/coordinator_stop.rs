@@ -138,6 +138,11 @@ fn an_error_from_before_goes_once_its_program_runs_in_its_pane_words_left_unsent
     tick(&so);
     assert!(!get(&w).b("error"), "{:?}", get(&w));
     assert!(look(&so).error.is_empty());
+    // Words still waiting to go in: the error stays, or the tick would try them again every few seconds.
+    state::change(&so, |c| { c.put("error", gone); c.put("queue", json!([{ "said": "waiting", "at": 1 }])); true }).unwrap();
+    tick(&so);
+    assert_eq!(get(&w).s("error"), gone);
+    state::change(&so, |c| { c.put("queue", json!([])); true }).unwrap();
     // Words left unsent in its box are not past: they still wait there.
     let unsent = sw::status_words::COORDINATOR_UNSENT;
     state::change(&so, |c| { c.put("error", unsent); true }).unwrap();

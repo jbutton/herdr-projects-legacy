@@ -30,11 +30,11 @@ fn pane_args(e: &Entry, title: &str) -> Vec<String> {
     a
 }
 fn clear_args() -> Vec<String> { args(&["--clear-state-labels", "--clear-display-agent", "--clear-title", "--clear-token", "summary", "--clear-token", "progress", "--clear-token", "eta", "--clear-token", super::sidebar_spin::TOKEN]) }
-/// The turning mark of a task's panes, the agent's and the reviewer's (sidebar_spin.rs).
-fn turn_marks(t: &Obj, socket: &str, now: i64) {
-    turn(socket, t.at("link").s("pane"), entry_of(t, "", now).spin, now);
-    let rv = t.at("link").at("reviewer").s("pane");
-    if !rv.is_empty() { turn(socket, rv, reviewer_entry(t, now).spin, now); }
+/// The turning mark of a task's panes, the agent's and the reviewer's (sidebar_spin.rs): never a coordinator's pane.
+fn turn_marks(t: &Obj, socket: &str, now: i64, theirs: &std::collections::HashSet<String>) {
+    let (pane, rv) = (t.at("link").s("pane"), t.at("link").at("reviewer").s("pane"));
+    if !theirs.contains(pane) { turn(socket, pane, entry_of(t, "", now).spin, now); }
+    if !rv.is_empty() && !theirs.contains(rv) { turn(socket, rv, reviewer_entry(t, now).spin, now); }
 }
 type Write = (String, Value, Box<dyn Fn() -> bool>);
 /// What a task's panes and space are to say: [key, what is written there, how].
@@ -117,6 +117,7 @@ pub fn sync_sidebar(tasks: &[Obj], socket: Option<&str>, now: i64) {
             list.push((format!("w|{socket}|{ws}"), json!(["", ""]), Box::new(move || api.call(args(&["workspace", "report-metadata", &ws, "--source", SOURCE, "--clear-token", "summary", "--clear-token", "progress"])).is_ok())));
         }
     }
+    let mut theirs = coordinators(&socket);
     for t in &all {
         if !is_agent_task(t) || !same_socket(t.at("link").s("socket"), &socket) { continue; }
         let live = t.at("live");
@@ -126,11 +127,10 @@ pub fn sync_sidebar(tasks: &[Obj], socket: Option<&str>, now: i64) {
         if !told(t) || !live.is_object() || live.b("gone") || live.b("down") || live.b("away") { continue; }
         if forgotten(seen.get(&format!("e|{socket}|{}", t.at("link").s("pane"))), live.at("pane")) { lost = true; }
         list.extend(wanted(t, now));
-        turn_marks(t, &socket, now);
+        turn_marks(t, &socket, now, &theirs);
     }
     // herdr restarted: it kept none of what was written, so all of it is written again.
     if lost && due(&format!("sidebar-again-{}", session_name(&socket)), 10000) { seen.retain(|k, _| k.split('|').nth(1) != Some(socket.as_str())); }
-    let mut theirs = coordinators(&socket);
     list.retain(|(k, _, _)| !theirs.contains(target(k)));
     let mut changed = write(&list, &mut seen) || lost;
     theirs.extend(gone);
