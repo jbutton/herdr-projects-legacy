@@ -173,3 +173,6 @@ each. This copy makes no version tags yet, so the list is one section.
   typing into its pane no longer stays "could not be started" in the sidebar and on the board: once its program runs
   and nothing of yours waits to go in, the old error goes.
   ([#54](https://github.com/jbutton/herdr-projects-legacy/pull/54))
+- A task whose finish sits in the board's check for `stall.after` without its reviewer starting now counts as stalled:
+  its row says `Checking since 14:05, no reviewer yet`, and automations that wait for a stall and a coordinator on
+  autopilot hear of it once. A step that hung before the review (a fetch, the setup) used to leave the task silent.
