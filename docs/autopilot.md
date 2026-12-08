@@ -221,8 +221,12 @@ would start it.
 
 ## What it may do in a wake
 
-A turn that a wake started is autopilot's until a message of yours is typed in: what follows is on your word. In
-autopilot's turn only these commands go through. Everything else (a merge, a gate override, editing or renaming a task,
+A turn that a wake started is autopilot's until a message of yours goes in: what follows is on your word. That is
+also a message you type into its tab while it works on the wake (Claude Code queues it) or once it waits at its prompt:
+the board reads the coordinator's saved conversation on past the wake's own message, and from your message on, what
+it runs is checked as yours (a `coordinator restart` you said yes to goes through). The wake still counts. Words that
+start with `Autopilot:` are never yours, also when Claude Code files a wake it queued as a person's. In autopilot's
+turn only these commands go through. Everything else (a merge, a gate override, editing or renaming a task,
 `set`, automations, repos, a message to another coordinator) is refused, with the rule and, where there is one, the
 setting that would allow it.
 
@@ -236,6 +240,8 @@ setting that would allow it.
 - **`tell`** the agent of a task it may look after that asks a question; never into a permission or approval prompt.
 - **`retry`** a task it may look after, at most `autopilot.retries` times. Answering a question uses no retry. Never a
   task that was stopped: carrying that on is yours ([a stop holds the whole agent](stopping.md)).
+- **`finish`** a task it may look after whose row says `Finishing` while its agent is at rest (the board missed the end
+  of its agent's turn): it goes on with what the agent said last. Never a chat-only task: that ends when you say so.
 - **`stop`** and **`archive`** its own tasks, not one waiting for your yes.
 - **`approve`** a plan or a merge, only under `autopilot.approve yes`, on tasks it may look after. Never `--anyway`.
 - **`autopilot off`**, for itself, another or `--all`. `autopilot on` for another only under `autopilot.switchOthers

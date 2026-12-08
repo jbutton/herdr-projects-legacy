@@ -30,6 +30,7 @@ pub fn check(co: &Co) {
     let Some(c) = get(co) else { return };
     let t = c.at("autopilot").at("turn").clone();
     if !t.b("id") || !t.b("text") || t.b("ended") || t.b("yours") { return; }
+    if t.b("checked") && t.s("id") != c.s("typedId") { return; } // another message went in since: its turn is over (turn.rs)
     let Some(told) = told_lately(c.at("run").s("kind"), c.so("transcript").map(Path::new), c.s("session"), &home(co)) else { return };
     let since = t.i("queuedAt");
     let own = told.iter().rposition(|m| m.text.contains(t.s("text")) && m.at >= since);

@@ -67,7 +67,10 @@ fn without_a_message_of_yours_the_turn_stays_the_wakes_and_one_sent_at_its_promp
 fn a_wake_queued_as_a_persons_words_is_no_message_of_yours() {
     let w = pilot_world();
     let (co, wake) = in_wake(&w);
-    saved(&co, &[queued("Autopilot: X finished", "human", "prompt"), queued(&wake, "human", "prompt")]);
+    saved(&co, &[queued("Autopilot: X finished", "human", "prompt")]);
+    assert!(refused(&RESTART).contains("Refused in an autopilot wake"));
+    // the wake's own words queued again: the last of them is its message, and nothing of yours came after
+    saved(&co, &[queued(&wake, "human", "prompt")]);
     assert!(refused(&RESTART).contains("Refused in an autopilot wake"));
     assert!(sw::autopilot::turn::autopilot_turn(&co));
     in_pane(&w, "");

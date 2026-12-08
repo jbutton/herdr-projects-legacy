@@ -173,3 +173,9 @@ each. This copy makes no version tags yet, so the list is one section.
   typing into its pane no longer stays "could not be started" in the sidebar and on the board: once its program runs
   and nothing of yours waits to go in, the old error goes.
   ([#54](https://github.com/jbutton/herdr-projects-legacy/pull/54))
+- Autopilot: a message of yours typed into a coordinator's tab during a wake's turn (queued while it works, or at its
+  prompt) makes the rest of that turn yours, so what it runs on your word, such as a `coordinator restart` you said yes
+  to, is no longer refused as the wake's. A wake may `finish` a task it looks after whose row says "Finishing" while its
+  agent is at rest; a chat-only task still ends only when you say so. Work with nothing to merge whose review ends while
+  you are talking to its agent is done but keeps its space open for you, instead of closing it.
+  ([#56](https://github.com/jbutton/herdr-projects-legacy/pull/56))
