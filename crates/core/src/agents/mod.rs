@@ -33,3 +33,4 @@ pub mod start_failed;
 pub mod statusline;
 pub mod talk;
 pub mod talk_commands;
+pub mod whose;

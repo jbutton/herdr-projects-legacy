@@ -32,11 +32,13 @@ fn hold_pr_failure(g: &mut Guard, t: &mut Task) -> Res<bool> {
     flow::sidebar::tell_sidebar(&h);
     Ok(true)
 }
-pub fn done(g: &mut Guard, t: &Task, msg: &str, review: Option<&Value>) -> Res<()> {
-    let mark = flow::spaces::tidy_mark(t, "merged", "");
+pub fn done(g: &mut Guard, t: &Task, msg: &str, review: Option<&Value>) -> Res<()> { done_with(g, t, msg, review, true) }
+/// Done. `tidy`: its space closes and its worktree goes, as merged work's do (land/cleanup.rs); else all of it stays.
+fn done_with(g: &mut Guard, t: &Task, msg: &str, review: Option<&Value>, tidy: bool) -> Res<()> {
+    let mark = if tidy { flow::spaces::tidy_mark(t, "merged", "") } else { None };
     let d = g.set(|t| { t.put("stage", "done"); t.put("tidy", mark.clone().unwrap_or(Value::Null)); t.put("msg", one_line(msg, 2048)); t.put("failure", Value::Null); t.put("mergeIntent", Value::Null); if let Some(r) = review { t.put("review", r.clone()); } })?;
     flow::sidebar::tell_sidebar(&d);
-    crate::land::tidy(d.s("id"), "merged"); // done with nothing to merge leaves herdr's sidebar like merged work does
+    if tidy { crate::land::tidy(d.s("id"), "merged"); } // done with nothing to merge leaves herdr's sidebar like merged work does
     Ok(())
 }
 /// Work that is on main already (the agent merged it itself) closes its issues (`merge.closes`) as a merge does: the
@@ -146,7 +148,9 @@ pub fn after_review(c: Ctx, g: &mut Guard) -> Res<()> {
     }
     if !to_land {
         let msg = format!("{}{}{}{}", review.as_ref().map(|r| format!("{} ", gate::sentence(r, "accept"))).unwrap_or_default(), finished(c.text), c.note, on_main_closes(&t, c.root));
-        return done(g, &t, &msg, review.as_ref());
+        // You spoke to its agent after its review began: done, at rest, its space left open for you to go on.
+        let yours = get(id).is_some_and(|x| flow::chat::since_review(&x));
+        return done_with(g, &t, &msg, review.as_ref(), !yours);
     }
     let stat = change.as_ref().map(|x| x.at("stat").clone()).unwrap_or(Value::Null);
     // Its run is over: what the board does to it from here waits for no run window (run_window/pause.rs).

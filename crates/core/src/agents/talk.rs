@@ -129,16 +129,18 @@ pub fn can_read_talk(kind: &str) -> bool { reader(kind).is_some() }
 static FILES: LazyLock<Mutex<HashMap<String, PathBuf>>> = LazyLock::new(Default::default);
 static READ: LazyLock<Mutex<HashMap<PathBuf, (std::time::SystemTime, u64, Vec<Said>)>>> = LazyLock::new(Default::default);
 const FAR: u64 = 6 * 1024 * 1024;
+/// A conversation's file: the one named, else the one its session is saved in (looked for once).
+pub fn file_of(kind: &str, file: Option<&Path>, session: &str, cwd: &Path) -> Option<PathBuf> {
+    let f = file.filter(|f| f.exists()).map(|f| f.to_path_buf());
+    if f.is_some() || session.is_empty() { return f; }
+    let key = format!("{kind}|{session}|{}", cwd.display());
+    let mut files = FILES.lock().ok()?;
+    files.get(&key).filter(|p| p.exists()).cloned().or_else(|| { let found = super::adapter::transcript(kind, session, cwd); if let Some(p) = &found { files.insert(key.clone(), p.clone()); } found })
+}
 /// The end of a conversation's text: the last `keep` things said, or None where nothing can be read. Never fails.
 pub fn talk_of(kind: &str, file: Option<&Path>, session: &str, cwd: &Path, keep: usize) -> Option<Vec<Said>> {
     let read = reader(kind)?;
-    let mut f = file.filter(|f| f.exists()).map(|f| f.to_path_buf());
-    let key = format!("{kind}|{session}|{}", cwd.display());
-    if f.is_none() && !session.is_empty() {
-        let mut files = FILES.lock().ok()?;
-        f = files.get(&key).filter(|p| p.exists()).cloned().or_else(|| { let found = super::adapter::transcript(kind, session, cwd); if let Some(p) = &found { files.insert(key.clone(), p.clone()); } found });
-    }
-    let f = f?;
+    let f = file_of(kind, file, session, cwd)?;
     let st = std::fs::metadata(&f).ok()?;
     let (mtime, size) = (st.modified().ok()?, st.len());
     if let Some((m, s, list)) = READ.lock().ok()?.get(&f) { if *m == mtime && *s == size { return Some(tail_of(list, keep)); } }

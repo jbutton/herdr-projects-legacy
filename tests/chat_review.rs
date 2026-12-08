@@ -152,6 +152,25 @@ fn a_review_under_way_goes_on_through_a_chat_that_changes_no_code() {
 }
 
 #[test]
+fn a_review_that_ends_a_task_you_spoke_to_meanwhile_leaves_it_done_with_its_space_open_for_you() {
+    let w = world();
+    hold_clock();
+    w.script(json!({ "worker": [{ "note": "The build is slow because of X." }, { "note": "Because of X." }], "reviewer": [{ "status": "working" }] }));
+    let id = sw::actions::filing::add(&w.root, "Why is the build slow", sw::actions::filing::AddOpts { research: Some(true), ..Default::default() }).unwrap().t("id");
+    review_with_a_chat(&w, &id, || {});
+    delegate(&id);
+    let t = settle(&id);
+    sw::herdr::cli::set_fake(Some(w.fake.clone()));
+    assert_eq!(t.s("stage"), "done", "{}", t.at("failure"));
+    let space = t.at("link").t("workspace");
+    assert!(!space.is_empty() && !t.b("tidy") && t.b("worktree"), "{t:?}");
+    // nothing closes it later either
+    sw::clock::advance(20 * 60_000); housekeeping(&w); settle(&id);
+    assert!(w.state().arr("workspaces").iter().any(|s| s.s("workspace_id") == space), "its space is open");
+    assert!(task(&id).b("worktree"));
+}
+
+#[test]
 fn a_chat_that_changes_the_code_under_review_is_reviewed_again_once_you_are_done() {
     let w = world();
     hold_clock();

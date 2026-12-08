@@ -531,6 +531,9 @@ itself, and its worktree and branch are removed. `workspace.cleanup false` keeps
   looked at again right before the worktree goes, after what still ran from it was ended (it may save a file as it ends).
 - A space you are using again is not closed: a turn in the agent's own terminal, a command running in any of its panes
   (including one a finished agent left running in the background).
+- Nor is the space of work with nothing to merge (a research task's report) whose review ended while you were talking to
+  its agent: you wrote to it after its review began, so the task is done and left as it is, its space and worktree open
+  for you to go on. Archive it when you are through.
 - What an agent program keeps running as part of itself is no such command: its MCP servers, or its own program under
   an npm wrapper (`codex` installed with npm). They are in the agent's own process group, and an MCP server's input and
   output are wired to the agent itself (a pipe or a socket the agent holds the other end of). What such a helper runs
