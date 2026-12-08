@@ -51,6 +51,15 @@ pub fn touches_repo_file(t: &Obj) -> bool {
 }
 /// May it look after this task: one of its own, not left to you.
 pub fn may_look_after(ap: &Obj, t: &Obj) -> bool { task_rec(ap, t.s("id")).map(|r| !r.b("left")).unwrap_or(false) }
+/// Its row says "Finishing" and its agent is at rest, as herdr shows it now: the board missed the end of its agent's
+/// turn (shown/states.rs), and `finish` takes it on with what the agent said last. A task of this machine only.
+pub fn stuck_finishing(t: &Obj) -> bool {
+    if t.b("host") || !crate::flow::task::is_agent_task(t) { return false; }
+    let sock = t.at("link").t("socket");
+    let here = if sock.is_empty() { crate::herdr::cli::current_socket() } else { sock };
+    let row = crate::flow::live::shown(t, &crate::flow::live::read_session(&here), &here, &mut Default::default());
+    crate::shown::states::stuck_finishing(&row) && ["idle", "done"].contains(&row.at("live").s("status"))
+}
 /// A task it added in a turn of yours: not one it may look after, nor one left to you. Its question and its review's
 /// end wake it all the same, as news for you that gives it no rights (asks.rs, reviewed.rs).
 pub fn added_in_your_turn(co: &Co, ap: &Obj, t: &Obj) -> bool { added_by(co, t) && !may_look_after(ap, t) && !task_rec(ap, t.s("id")).is_some_and(|r| r.b("left")) }

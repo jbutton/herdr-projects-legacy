@@ -10,14 +10,16 @@ use serde_json::json;
 use sw::coordinator::co::Co;
 use sw::json::*;
 
+/// `finish`: a task it looks after stuck at Finishing, its agent at rest; never a chat-only task.
+mod finish;
+
 /// On, its wake typed in and its turn still going: what follows runs in its pane, in that turn.
 fn in_wake(w: &World, extra: &[&str]) -> Co {
     let co = proj(w);
     w.script(json!({ "coordinator": [{ "status": "working" }, { "status": "working" }, { "status": "working" }] }));
     let mut a = vec!["autopilot", "on", "--project", "proj", "--goal", "Docs", "--autopilot.every", "none"];
     a.extend_from_slice(extra);
-    ok(&a);
-    tick(w);
+    ok(&a); tick(w);
     assert_eq!(prompts_of(w, &co).len(), 1);
     in_pane(w, &pane_of(&co));
     assert!(sw::autopilot::turn::autopilot_turn(&co));

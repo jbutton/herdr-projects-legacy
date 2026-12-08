@@ -1,10 +1,10 @@
 //! What the board allows, by who runs a command. In an autopilot turn, only the allow-list goes through, each within
-//! its settings: reads, `add` (add.rs), `delegate`, `tell`, `retry`, `stop`, `archive`, `approve` and `autopilot off`
-//! (`autopilot on` for others only under `autopilot.switchOthers yes`, with their saved goal and settings). Everything
-//! else is refused, with the rule and the setting that would allow it. A task's agent or reviewer can never switch
+//! its settings: reads, `add` (add.rs), `delegate`, `tell`, `retry`, `finish`, `stop`, `archive`, `approve` and
+//! `autopilot off` (`autopilot on` for others only under `autopilot.switchOthers yes`, with their saved goal and
+//! settings). Everything else is refused, with the rule and the setting that would allow it. A task's agent or reviewer can never switch
 //! autopilot nor write a coordinator's setting, and those of a task autopilot added may write nothing on the board but
 //! `report` on their own task. A coordinator's turn a task's agent started is held to the same about autopilot.
-use super::care::{held_for_you, may_look_after, need_of, touches_repo_file, under_way, under_way_count};
+use super::care::{held_for_you, may_look_after, need_of, stuck_finishing, touches_repo_file, under_way, under_way_count};
 use super::record::{change, get as record, key_of, task_rec, words};
 use super::turn::{agents_turn, autopilot_turn, caller as coordinator_caller};
 use crate::coordinator::co::Co;
@@ -84,6 +84,14 @@ pub fn guard(cmd: &str, pos: &[String], flags: &Obj, agent: Option<(&Obj, &str)>
             if crate::stop_hold::yours::stopped_by_you(&t) { return refused(&format!("retry {}", t.s("id")), "That task was stopped: carrying it on is the human's."); } // stop_hold/yours.rs
             let used = task_rec(&ap, t.s("id")).map(|r| r.i("retries")).unwrap_or(0);
             if used >= super::record::count(&co, "autopilot.retries") { return refused(&format!("retry {}", t.s("id")), "Its retries of that task are used (autopilot.retries): it is the human's now."); }
+            Ok(Some(co))
+        }
+        // The board missed the end of its agent's turn: `finish` takes it on. A chat-only task ends when the human says so.
+        "finish" => {
+            let t = task()?;
+            if !may_look_after(&ap, &t) { return refused(&format!("finish {}", t.s("id")), "It may only finish tasks it may look after."); }
+            if crate::chat_only::is_chat(&t) { return refused(&format!("finish {}", t.s("id")), "A chat-only task ends when the human says so."); }
+            if !stuck_finishing(&t) { return refused(&format!("finish {}", t.s("id")), "It may finish a task only while its row says Finishing and its agent is at rest: the board missed the end of its agent's turn."); }
             Ok(Some(co))
         }
         "stop" | "archive" => {

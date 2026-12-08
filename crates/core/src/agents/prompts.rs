@@ -4,6 +4,11 @@ use super::talk::unwrap_paste;
 use crate::json::*;
 use std::path::Path;
 
+/// The words of a message to Claude Code: its text, or its text parts (never a tool's result), a paste unwrapped.
+pub fn words(c: &Value) -> String {
+    let t = match c { Value::String(s) => s.clone(), _ => c.as_array().map(|a| a.iter().filter(|x| x.s("type") == "text").map(|x| x.t("text")).collect::<Vec<_>>().join("\n")).unwrap_or_default() };
+    unwrap_paste(t.trim())
+}
 /// Claude Code: a prompt is a user entry with text of its own: not a tool's result, not a note the program wrote
 /// itself, not a helper agent's. None when a line cannot be read (it may hide a prompt).
 fn claude_prompts(file: &Path) -> Option<Vec<(i64, String)>> {
@@ -13,9 +18,7 @@ fn claude_prompts(file: &Path) -> Option<Vec<(i64, String)>> {
         if line.trim().is_empty() { continue; }
         let e: Value = serde_json::from_str(line).ok()?;
         if e.s("type") != "user" || !e.at("message").is_object() || e.b("isMeta") || e.b("isSidechain") || e.b("isCompactSummary") { continue; }
-        let c = e.at("message").at("content");
-        let t = match c { Value::String(s) => s.clone(), _ => c.as_array().map(|a| a.iter().filter(|x| x.s("type") == "text").map(|x| x.t("text")).collect::<Vec<_>>().join("\n")).unwrap_or_default() };
-        let t = unwrap_paste(t.trim());
+        let t = words(e.at("message").at("content"));
         if !t.is_empty() { out.push((when(e.at("timestamp")), t)); }
     }
     Some(out)

@@ -89,5 +89,8 @@ pub fn review_goes_on(t: &Obj) -> bool { t.at("chat").b("during") && UNDER_REVIE
 /// The chat began while a review was under way, and the agent's turn in it is not handled yet: what the reviewer
 /// changed is not put back, it may be the agent's.
 pub fn during(t: &Obj) -> bool { t.at("chat").b("during") }
+/// You spoke to its agent after its review began (from the board, or in its own pane): a review that ends with the
+/// task done leaves its space open for you to go on (finish/pipeline_end.rs).
+pub fn since_review(t: &Obj) -> bool { let c = t.at("chat"); c.is_object() && t.i("reviewAt") > 0 && c.i("at").max(c.i("last")) >= t.i("reviewAt") }
 /// The agent's turn in the chat ended with changes, and the board waits for you to be done.
 pub fn held(t: &Obj) -> bool { t.s("stage") == "working" && t.at("chat").b("held") }
