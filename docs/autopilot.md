@@ -119,7 +119,8 @@ It has three kinds of reason:
   starts to need looking after: once, not again while it stays so; a question of any task it added, and a review's end
   it cannot settle by itself, below),
   `stalled` (a task it may look after stalled: its agent works but shows nothing new for `stall.after`, or runs well
-  past the Watcher's estimate; once per stall: [stalled tasks](stalled.md)), `added` (a task was added by anyone but
+  past the Watcher's estimate, or its finish stays in the board's check for `stall.after` with no reviewer started;
+  once per stall: [stalled tasks](stalled.md)), `added` (a task was added by anyone but
   this coordinator). Only what happens after it was turned on counts, and each fires once.
 - **Being turned on.**
 
@@ -196,6 +197,7 @@ Autopilot: HSW-84 finished, HSW-88 has a question
 | `stuck`: its review passed, a yes autopilot may not give (its own, or any task it added) | `HSW-84 passed review, waits for your word` |
 | `stalled`: nothing new on its agent's screen | `HSW-84 has shown nothing new for 21m` |
 | `stalled`: well past the Watcher's estimate | `HSW-84 ran well past its estimate` |
+| `stalled`: in the board's check, no reviewer started | `HSW-84 has been checking since 14:05, no reviewer yet` |
 | `added`: a task was added by someone else | `HSW-84 was added` |
 
 No goal, no limits and no counts: **its rules say to read its autopilot first in every wake**, as it stands now, with

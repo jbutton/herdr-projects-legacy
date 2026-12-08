@@ -9,6 +9,8 @@ use sw::watcher::prompt::{read_answer, watcher_prompt, Look};
 
 /// A stalled task: an agent at work whose screen shows nothing new, heard of once by automations and autopilot.
 mod stalled;
+/// A task stuck in the board's check before its review: one mark, one wake, none once a reviewer started.
+mod stalled_checking;
 
 fn has(text: &str, re: &str) -> bool { regex::Regex::new(re).unwrap().is_match(text) }
 fn rows() -> Vec<Obj> { sw::flow::live::board(true) }

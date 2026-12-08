@@ -36,7 +36,7 @@ fn marks_of(co: &Co, ap: &Obj, t: &Obj, approve: bool, had: &[String]) -> Vec<St
 /// A reason to wake, as kept: why (`on`, `timer`, `done`, `stuck`, `review`, `stalled`, `added`), the task, and its
 /// words in plain words (`AFS-4 finished`, `AFS-4 is stuck`, `AFS-4 has a question`, `AFS-4 is ready to approve`,
 /// `AFS-4 review timed out`, `AFS-4 passed review, waits for your word`, `AFS-4 has shown nothing new for 25m`,
-/// `AFS-4 ran well past its estimate`, `AFS-4 was added`).
+/// `AFS-4 ran well past its estimate`, `AFS-4 has been checking since 14:05, no reviewer yet`, `AFS-4 was added`).
 pub fn reason(why: &str, task: &str, words: &str) -> Value { json!({ "why": why, "task": task, "words": words }) }
 /// The task as its reason names it: `HSW-84`.
 fn tag(id: &str) -> String { crate::store::keys::say_id(id, &crate::store::keys::repo_keys()) }
