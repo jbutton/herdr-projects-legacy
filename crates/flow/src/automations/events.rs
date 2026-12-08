@@ -15,7 +15,7 @@ pub const EVENTS: [Event; 7] = [
     Event { id: "review-failed", words: "failed its review", what: "failed its review" },
     Event { id: "failed", words: "went wrong", what: "went wrong" },
     Event { id: "needs-you", words: "needs you", what: "needs you" },
-    Event { id: "stalled", words: "stalls", what: "stalled: its agent showed nothing new for a while, or ran well past its estimate" },
+    Event { id: "stalled", words: "stalls", what: "stalled: its agent showed nothing new for a while or ran well past its estimate, or its finish stayed in the board's check with no reviewer started" },
     Event { id: "merged", words: "is merged", what: "was merged" },
 ];
 fn flat(s: &str) -> String {
@@ -25,7 +25,7 @@ fn flat(s: &str) -> String {
 }
 pub fn event_named(typed: &str) -> Option<&'static Event> { let f = flat(typed); EVENTS.iter().find(|e| e.id == f || flat(e.words) == f || flat(e.what) == f) }
 /// What is so of a task right now, one mark per thing that happened: "added", "merged:<when>", "approval:<since>",
-/// "stalled:quiet:<since>:<at>".
+/// "stalled:quiet:<since>:<at>", "stalled:checking:<since>:<at>".
 pub fn marks_of(t: &Obj) -> Vec<String> {
     let mut out = vec!["added".to_string()];
     match event_of(t) {
