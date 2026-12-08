@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 use sw::json::*;
 use sw::store::tasks::{update, Change};
 
+/// A question's options looked at by the reviewer before it reaches you (`ask.review`).
+mod ask_review;
+
 fn line(file: &Path, o: Value) { use std::io::Write; let mut f = std::fs::OpenOptions::new().create(true).append(true).open(file).unwrap(); writeln!(f, "{o}").unwrap(); }
 fn iso(at: i64) -> String { sw::clock::iso(at) }
 fn prompt(file: &Path, at: i64, text: &str) { line(file, json!({ "type": "user", "uuid": format!("u{at}"), "timestamp": iso(at), "message": { "role": "user", "content": text } })); }

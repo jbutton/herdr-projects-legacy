@@ -1,5 +1,6 @@
-//! The reviewer's look at a plan (`plan.approve`: reviewer): the plan is checked against the task's description and
-//! what people told it since (finish/told_later.rs), and the same gate decides. It is a reviewer like the one that
+//! The reviewer's look at a plan (`plan.approve`: reviewer): the plan is checked against the repo's rules for the
+//! reviewer (`reviewer.instructions`), the task's description and what people told it since (finish/told_later.rs),
+//! and the same gate decides. It is a reviewer like the one that
 //! reviews the work (in a tab named `Plan review`), with another brief: there is no change to look at yet, only the plan.
 use super::plan_file;
 use crate::board_rule::reviewer_board_rule;
@@ -16,6 +17,7 @@ pub fn plan_brief(t: &Obj, dir: &Path) -> String {
     [
         "You are an adversarial reviewer of a plan. An agent was given the task below and wrote a plan for it; nothing is built yet, and nothing is built before the plan is approved. Your job is to find what is wrong, missing or risky in the plan before forty minutes are spent building it.".to_string(),
         format!("The plan is in {}. You are in the folder the work will be done in, with all your tools: read the plan, then read the code it speaks of. Check it against the task: does it cover everything that was asked, and only that? Did its writer understand the task? Does it name the right files and places, and do they exist as it says? Is something that will break left out? Would building exactly this plan do what was asked? Ignore taste and style.", plan_file(t).display()),
+        crate::ask::brief::rules_section(t, "the plan"),
         "You are here to review, not to fix. Do not change the plan, and change, commit, push or merge nothing in the repository: whatever you alter is put back.".into(),
         reviewer_board_rule(),
         format!("Task: {}", t.s("title")), if desc.is_empty() { String::new() } else { format!("Details:\n{desc}") }, crate::finish::told_later::later(t),
@@ -27,7 +29,7 @@ pub fn plan_brief(t: &Obj, dir: &Path) -> String {
 }
 /// Runs it: a review stamped with whether the plan may be built, an error, or aborted.
 pub fn review_plan(id: &str, g: &mut Guard, ch: &Obj) -> Res<Reviewed> {
-    run_review_with(id, g, "", None, false, ch, "", Some(&Plan { brief: Box::new(plan_brief) }))
+    run_review_with(id, g, "", None, false, ch, "", Some(&Plan { brief: Box::new(plan_brief), own: None }))
 }
 /// What its writer is told when the plan fails the gate.
 pub fn points_of(rv: &Value) -> String { format!("{}.\n\n{}", gate::result(rv, "merge"), gate::findings_text(rv, false)) }

@@ -71,7 +71,7 @@ fn newest_terminal(t: Option<&Task>, term: &str) -> bool {
     terms.last().map(|s| s == term).unwrap_or(false)
 }
 #[derive(PartialEq)]
-enum Then { Nothing, Inbox, CancelAuto, Unlabel, Recover, Finish, FinishForce }
+enum Then { Nothing, Inbox, CancelAuto, Unlabel, Recover, Finish, FinishForce, Look }
 
 /// One live reading of a worker pane, applied to its task under the task lock.
 pub fn apply(id: &str, a: &Value, api: &Herdr) {
@@ -133,7 +133,7 @@ pub fn apply(id: &str, a: &Value, api: &Herdr) {
                 fresh_list(t);
                 let w = t.at("workedAt").clone();
                 t.put("armedAt", w); t.put("turnOpen", true); t.put("turnBy", "typed"); granted(t);
-                t.put("stage", "working"); t.put("msg", ""); t.del("kind"); t.put("watch", Value::Null); t.put("since", now()); t.put("mergeFailed", false);
+                t.put("stage", "working"); t.put("msg", ""); t.del("kind"); t.del("ask"); t.put("watch", Value::Null); t.put("since", now()); t.put("mergeFailed", false);
                 if t.at("failure").b("auth") { t.put("failure", Value::Null); } // typing after a login problem is how "fixed" is said
             } else {
                 // A second `working` in the same human turn (a flap) only moves armedAt if no closing note is newer than it.
@@ -162,6 +162,7 @@ pub fn apply(id: &str, a: &Value, api: &Herdr) {
                 let h = t.obj_mut("handled");
                 h.put("comp", comp.clone()); h.put("seq", a.at("state_change_seq").clone()); h.put("term", a.at("terminal_id").clone()); h.put("note", note); h.put("at", now());
                 t.put("selfBlocked", Value::Null); t.put("turnOpen", false); t.put("expectedWake", Value::Null);
+                if !t.b("hooked") && crate::ask::look::due(t) { then = Then::Look; } // no turn-end report of its own comes: its question's look starts here
                 return Ok(Change::Write);
             }
             if t.s("stage") == "working" {
@@ -205,6 +206,7 @@ pub fn apply(id: &str, a: &Value, api: &Herdr) {
         Then::Recover => { spawn_runner("recover", id, &[]); }
         Then::Finish => { spawn_runner("finish", id, &[]); }
         Then::FinishForce => { spawn_runner("finish", id, &["--force"]); }
+        Then::Look => { crate::runner::spawn_claimed("ask", id, &[]); }
         Then::Nothing => {}
     }
 }

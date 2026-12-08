@@ -53,6 +53,12 @@ pub fn carry_on(id: &str, raised: bool) -> Res<Said> {
         flow::sidebar::tell_sidebar(&t);
         return Ok(say(t, format!("{cid}: carrying on, its work waits for approval")));
     }
+    // Stopped in the middle of the reviewer's look at a question's options: it asks again, and is looked at once more.
+    if crate::ask::look::held(&cur) {
+        let t = update(&cid, |t| { busy(t)?; grant_or_lift(t, raised); crate::ask::look::asks_again(t); Ok(Change::Write) })?;
+        spawn_runner("ask", &cid, &[]);
+        return Ok(say(t, format!("{cid}: carrying on, the reviewer looks at its question's options again")));
+    }
     if ls.s("role") == "reviewer" {
         if ls.b("review") && cur.at("review").b("text") && gate::sendable(cur.at("review")) {
             let out = own(&|| send_review(&cid))?;

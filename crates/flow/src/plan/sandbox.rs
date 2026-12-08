@@ -2,8 +2,9 @@
 //! program cannot take off, made by this platform's own tool (sandbox/tool.rs: bubblewrap on Linux, `sandbox-exec` on
 //! macOS). A write, a chmod, a delete or a commit there is refused. The board starts the program itself in the pane, and
 //! herdr finds the agent there (checked on herdr 0.9.3 with bubblewrap 0.9). After the yes the program is ended and
-//! started again the usual way. Where no such mount can be made, no plan is written in a repo at all. The plan's reviewer
-//! runs in a mount of its own, made the same way, and never inside the writer's: the board starts it from outside.
+//! started again the usual way. Where no such mount can be made, no plan is written in a repo at all. The plan's reviewer,
+//! and the one that looks at a question's options (ask/look.rs), run in a mount of their own, made the same way, and
+//! never inside the writer's: the board starts them from outside.
 pub mod inside;
 pub mod tool;
 
@@ -65,6 +66,20 @@ fn herr(code: &str, msg: String) -> HerdrError { HerdrError { code: code.into(),
 pub fn start_program(api: &Herdr, t: &Obj, name: &str, kind: &str, pane: &str, args: &[String], who: &str) -> Result<(), HerdrError> {
     if open(t) && guarded(t).is_some() && !sandbox_ok() { return Err(herr("failed", no_mount(t.s("id"), who))); } // never a plan's writer or reviewer in a repo without it
     if !boxed(t) { return api.agent_start(name, kind, pane, args, 60000).map(|_| ()); }
+    in_mount(api, t, name, kind, pane, args, &|| tool().unwrap_or(Tool::native()).not_started(kind, t.s("id")))
+}
+/// The same for a reviewer's look at a question's options (ask/look.rs): in the mount whenever the task is in a repo.
+pub fn start_boxed(api: &Herdr, t: &Obj, name: &str, kind: &str, pane: &str, args: &[String]) -> Result<(), HerdrError> {
+    if guarded(t).is_none() { return api.agent_start(name, kind, pane, args, 60000).map(|_| ()); }
+    let off = format!("take the look off for this task: herdr-projects set ask.review none --task {}", t.s("id"));
+    if !sandbox_ok() {
+        let why = Tool::native().why_not(&data_dir()).unwrap_or_else(|| "HERDR_PROJECTS_SANDBOX turns it off".into());
+        return Err(herr("failed", format!("The reviewer looks at a question's options where the repo cannot be written, and no such mount can be made here ({why}). Nothing was started. {}, or {off}.", Tool::native().fix())));
+    }
+    in_mount(api, t, name, kind, pane, args, &|| format!("{kind} did not start in its read-only mount ({}). Look at the pane, or {off}.", tool().unwrap_or(Tool::native()).name()))
+}
+/// Start it in the mount, and wait for herdr to find it there. `late`: what is said when herdr never does.
+fn in_mount(api: &Herdr, t: &Obj, name: &str, kind: &str, pane: &str, args: &[String], late: &dyn Fn() -> String) -> Result<(), HerdrError> {
     api.integration_ready(kind)?;
     api.pane_run(pane, &boxed_command(t, name, kind, args))?;
     let step = std::env::var("HERDR_PROJECTS_READY_STEP_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(250u64);
@@ -74,7 +89,7 @@ pub fn start_program(api: &Herdr, t: &Obj, name: &str, kind: &str, pane: &str, a
             if a.s("agent_status") == "blocked" { return Err(herr("agent_not_ready", format!("agent {name} is blocked during startup and is not ready for prompts"))); }
             return Ok(());
         }
-        if crate::clock::now() >= until { return Err(herr("failed", tool().unwrap_or(Tool::native()).not_started(kind, t.s("id")))); }
+        if crate::clock::now() >= until { return Err(herr("failed", late())); }
         if step > 0 { std::thread::sleep(std::time::Duration::from_millis(step)); }
     }
 }

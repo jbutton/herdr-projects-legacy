@@ -24,8 +24,12 @@ use crate::store::tasks::{get, update_wait, Change};
 use crate::turn::why_stopped;
 use std::path::{Path, PathBuf};
 
-/// The look at a plan, not at work (plan/review.rs): what the reviewer is told. It is no round of the task's reviews.
-pub struct Plan { pub brief: Box<dyn Fn(&Obj, &Path) -> String> }
+/// A look that is no round of the task's reviews, in a read-only mount: at a plan (plan/review.rs), or with `own`, at
+/// something whose verdict has a shape of its own (a question's options: ask/look.rs). `brief`: what the reviewer is
+/// told, the repo's rules for it among them.
+pub struct Plan { pub brief: Box<dyn Fn(&Obj, &Path) -> String>, pub own: Option<Own> }
+/// Such a verdict: how its file is read, the row while it runs, and its tab's name.
+pub struct Own { pub parse: fn(&str) -> Res<Obj>, pub doing: &'static str, pub tab: &'static str }
 fn sleep(ms: i64) { std::thread::sleep(std::time::Duration::from_millis(ms.max(0) as u64)); }
 #[allow(clippy::too_many_arguments)]
 pub fn review_once(id: &str, g: &mut Guard, text: &str, change: Option<&Value>, to_land: bool, ch: &Obj, check: &str, plan: Option<&Plan>) -> Res<Reviewed> {
@@ -33,7 +37,7 @@ pub fn review_once(id: &str, g: &mut Guard, text: &str, change: Option<&Value>, 
     let mut t = g.set(|t| {
         let took = last_handover(t, "reviewer");
         let keep = took.map(|h| t.s("msg") == handover_line(&h)).unwrap_or(false);
-        if !keep { t.put("msg", if plan.is_some() { "The reviewer checks the plan" } else { "Under review" }); }
+        if !keep { t.put("msg", match plan { Some(Plan { own: Some(o), .. }) => o.doing, Some(_) => "The reviewer checks the plan", None => "Under review" }); }
         t.put("stage", "reviewing"); t.put("watch", Value::Null); t.put("waiting", Value::Null); t.put("reviewAt", now());
     })?;
     g.allow(&["reviewneeds"]);
@@ -70,7 +74,8 @@ pub fn review_once(id: &str, g: &mut Guard, text: &str, change: Option<&Value>, 
     let earlier: Option<Vec<Value>> = if t.i("reviewRounds") > 0 && !before.is_empty() { Some(before.last().unwrap().arr("findings").to_vec()) } else { None };
     let used: Vec<String> = before.iter().flat_map(|e| e.arr("findings").iter().map(|f| f.t("id")).collect::<Vec<_>>()).collect();
     let body = match plan { Some(p) => (p.brief)(&t, &dir), None => review_brief(&t, &Brief { text, change, to_land, ch, earlier: earlier.as_deref(), check }) };
-    let brief = format!("{}\n\n{body}{}", task_line_as(&t, "reviewer", round), if who.instructions.is_empty() { String::new() } else { format!("\n\n{}", start::own_words(&who.instructions)) });
+    // A look's brief carries your words as the rules it checks against; a review of work has them after its own.
+    let brief = format!("{}\n\n{body}{}", task_line_as(&t, "reviewer", round), if who.instructions.is_empty() || plan.is_some() { String::new() } else { format!("\n\n{}", start::own_words(&who.instructions)) });
     let head = if to_land { change.map(|c| c.t("head")).unwrap_or_default() } else { String::new() };
     let mut pane_tab: Option<(String, String)> = None;
     let (mut error, mut review, mut auth, mut cut, mut ended): (String, Option<Obj>, bool, Option<Cut>, bool) = (String::new(), None, false, None, false);
@@ -78,7 +83,7 @@ pub fn review_once(id: &str, g: &mut Guard, text: &str, change: Option<&Value>, 
         installed::pre_trust(&rkind, &if t.b("root") { PathBuf::from(t.s("root")) } else { folder_of(t.s("id")) }, &folder, &who.access);
         close_reviewer(id); // a tab left over from an interrupted round
         // Its own tab, never focused: the human stays where they are, and the agent's tab and the board keep their size.
-        let label = if plan.is_some() { Some(flow::tabs::PLAN_REVIEW_TAB) } else { None };
+        let label = match plan { Some(Plan { own: Some(o), .. }) => Some(o.tab), Some(_) => Some(flow::tabs::PLAN_REVIEW_TAB), None => None };
         let made = flow::tabs::open_reviewer_tab(&api, &t, round, if other { &rkind } else { "" }, &folder.display().to_string(), &crate::temp::task_env(&t), label)?;
         let pane = made.pane.clone();
         pane_tab = Some((made.pane.clone(), made.tab.clone()));
@@ -93,7 +98,7 @@ pub fn review_once(id: &str, g: &mut Guard, text: &str, change: Option<&Value>, 
         let opts = |hook: Vec<String>| start::StartOpts { model: rmodel.clone(), effort: reffort.clone(), fast: Some(who.fast), access: who.access.clone(), session: x.session.clone().unwrap_or_default(), extra: hook, folder: folder.clone(), no_hooks: true, no_mcp: true, ..Default::default() };
         let start_with = |hook: Vec<String>| -> Res<()> {
             let args = start::start_args(&rkind, &opts(hook))?;
-            let r = if plan.is_some() { crate::plan::sandbox::start_program(&api, &get(id).unwrap_or(t.clone()), &name, &rkind, &pane, &args, "reviewer") } else { api.agent_start(&name, &rkind, &pane, &args, 60000).map(|_| ()) };
+            let r = match plan { Some(Plan { own: Some(_), .. }) => crate::plan::sandbox::start_boxed(&api, &get(id).unwrap_or(t.clone()), &name, &rkind, &pane, &args), Some(_) => crate::plan::sandbox::start_program(&api, &get(id).unwrap_or(t.clone()), &name, &rkind, &pane, &args, "reviewer"), None => api.agent_start(&name, &rkind, &pane, &args, 60000).map(|_| ()) };
             match r { Ok(()) => { crate::submit::settle(&api, &pane, &std::iter::once(crate::agents::kinds::program(&rkind).to_string()).chain(args).collect::<Vec<_>>().join(" ")); Ok(()) } Err(e) if e.code == "agent_not_ready" => Ok(()),
                 Err(e) => Err(start_failed::say(&api, &start_failed::Start { kind: &rkind, setting: "reviewer.agent", again: "retry the review" }, &pane, &e.message, &crate::store::files::dir_of(id).join("runner.log")).into()) }
         };
@@ -126,7 +131,8 @@ pub fn review_once(id: &str, g: &mut Guard, text: &str, change: Option<&Value>, 
             // The verdict file appearing is the finish signal.
             if verdict_file.exists() {
                 sleep(every.min(300)); // let the write complete
-                match std::fs::read_to_string(&verdict_file).map_err(crate::err::Error::from).and_then(|raw| parse_verdict(&raw, &head, earlier.as_deref(), &used)) {
+                let read = |raw: String| match plan { Some(Plan { own: Some(o), .. }) => (o.parse)(&raw).map(Some), _ => parse_verdict(&raw, &head, earlier.as_deref(), &used) };
+                match std::fs::read_to_string(&verdict_file).map_err(crate::err::Error::from).and_then(read) {
                     Ok(Some(rv)) => { review = Some(rv); break; }
                     Ok(None) => { let _ = std::fs::remove_file(&verdict_file); }
                     Err(e) => { error = crate::text::squash(&e.msg).chars().take(400).collect(); if error.is_empty() { error = "no valid verdict".into(); } break; }
@@ -202,7 +208,7 @@ pub fn review_once(id: &str, g: &mut Guard, text: &str, change: Option<&Value>, 
         return Ok(Reviewed { cut: true, error, auth, by, cut_by: cut, ..Default::default() });
     }
     let Some(mut rv) = review else { return Ok(Reviewed { error: if error.is_empty() { "no valid verdict".into() } else { error }, auth, by, ended, screen, ..Default::default() }) };
-    gate::stamp(&mut rv, ch.s("review.mustFix"));
+    if !matches!(plan, Some(Plan { own: Some(_), .. })) { gate::stamp(&mut rv, ch.s("review.mustFix")); }
     rv.put("by", by.clone()); // who reviewed: the task's history keeps it
     if plan.is_some() { let _ = std::fs::remove_dir_all(&dir); rv.del("listed"); return Ok(Reviewed { review: Some(rv), by, ..Default::default() }); }
     // Move the folder to the task's artifacts and publish the evidence page.

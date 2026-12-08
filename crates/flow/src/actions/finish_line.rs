@@ -266,6 +266,7 @@ pub fn details(id: &str) -> Res<Value> {
         "chat": crate::chat_only::is_chat(&t),
         "report": t.at("report"),
         "plan": plan,
+        "question": crate::ask::shown::detail(&t), // the question it waits on, and the reviewer's look at its options (ask/)
         "pr": if t.b("pr") { t.at("pr").clone() } else { Value::Null },
         "worktree": if t.b("worktree") { t.at("worktree").clone() } else { Value::Null },
         "branch": if t.b("branch") { t.at("branch").clone() } else { Value::Null },
