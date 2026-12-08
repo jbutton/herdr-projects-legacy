@@ -98,9 +98,11 @@ pub fn show(t: &Obj, live: &Value, now: i64) -> Show {
         let plain = !watch.b("msg") && !own_line && quiet_plain(t, "reviewer");
         return out("working", &|s| { s.msg = msg.clone(); s.plain = plain; s.progress = Some(pct(watch).unwrap_or(0.0)); s.eta = eta; s.reviewing = true; });
     }
+    // In the board's check for `stall.after` with no reviewer started: that is what its row says (stalled/checking.rs).
+    let stuck = crate::stalled::checking::row_line(t, now);
     // The board's own check: the count its command reports and the minutes left, never the Watcher's guess.
-    if t.s("stage") == "checking" && t.b("check") { let c = check_shown(t.at("check"), now); return out("working", &|s| { s.msg = c.msg.clone(); s.progress = c.progress.map(|p| p as f64); s.eta = c.eta; }); }
-    if RUNNER_STAGES.contains(&t.s("stage")) { let line = stage_line(t.s("stage")); let p = pct(t.at("watch")); return out("working", &|s| { if s.msg.is_empty() { s.msg = line.into(); } s.progress = p; s.eta = eta; }); }
+    if t.s("stage") == "checking" && t.b("check") { let c = check_shown(t.at("check"), now); return out("working", &|s| { s.msg = stuck.clone().unwrap_or_else(|| c.msg.clone()); s.progress = c.progress.map(|p| p as f64); s.eta = c.eta; }); }
+    if RUNNER_STAGES.contains(&t.s("stage")) { let line = stage_line(t.s("stage")); let p = pct(t.at("watch")); return out("working", &|s| { if let Some(l) = &stuck { s.msg = l.clone(); } else if s.msg.is_empty() { s.msg = line.into(); } s.progress = p; s.eta = eta; }); }
     // A chat changed the code, and the board waits for you to be done before it reviews it (flow/chat.rs).
     if crate::flow::chat::held(t) && live.at("status").as_str().map(|s| s == "idle" || s == "done").unwrap_or(live.is_null()) { return out("working", &|s| s.msg = crate::flow::chat::HELD.into()); }
     // stage "working": the agent's own turn. herdr decides.
