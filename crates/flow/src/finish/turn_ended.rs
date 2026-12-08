@@ -49,7 +49,7 @@ fn human_turn(t: &mut Task) {
     fresh_list(t);
     let armed = if t.at("handled").b("at") { t.at("handled").i("at") } else { t.i("armedAt") };
     t.put("armedAt", armed); t.put("expectedWake", Value::Null); t.put("turnOpen", false);
-    t.put("stage", "working"); t.put("msg", ""); t.del("kind"); t.put("mergeFailed", false);
+    t.put("stage", "working"); t.put("msg", ""); t.del("kind"); t.del("ask"); t.put("mergeFailed", false);
     if t.at("failure").b("auth") { t.put("failure", Value::Null); }
 }
 /// Has this task's agent begun on anything since its program was started?
@@ -119,7 +119,7 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
         // Helpers it started are still at work (agents/helpers.rs): their answers start it again, and that turn's end counts.
         if let Some(x) = turn.as_ref().filter(|x| x.finished && x.error.is_empty()) { if still_at_work(&k, Some(x), t.i("startedAgentAt")) { let _ = update_wait(id, 10000, |t| { super::helpers_due::note(t, &k, Some(x)); Ok(Change::Write) }); return Ok(()); } }
         // It said that it waits for the human, then stopped: that is not a finish.
-        if waits(&t, turn.as_ref()) { stay(id, &t, turn.as_ref(), seen(), e.s("session")); return Ok(()); }
+        if waits(&t, turn.as_ref()) { stay(id, &t, turn.as_ref(), seen(), e.s("session")); return crate::ask::look::after_stay(id, g); } // its options looked at first, where ask.review says so
         // A turn that ended in a stage other than "working" was the human's, typed in the agent's own terminal.
         if t.s("stage") != "working" { t = update_wait(id, 10000, |t| { human_turn(t); Ok(Change::Write) })?; flow::sidebar::tell_sidebar(&t); close_reviewer(id); }
     } else {
@@ -156,7 +156,7 @@ fn finish_steps(id: &str, g: &mut Guard, mut t: Task, ev: Option<Value>, force: 
                 if t.b("hooked") { let _ = count_mark(&format!("hook:{k}"), &ver, false); }
             }
         }
-        if waits(&t, turn.as_ref()) { stay(id, &t, turn.as_ref(), seen(), ""); return Ok(()); } // the same, seen through herdr alone
+        if waits(&t, turn.as_ref()) { stay(id, &t, turn.as_ref(), seen(), ""); return crate::ask::look::after_stay(id, g); } // the same, seen through herdr alone
     }
     g.expect(&t, &[]);
     // 3. What the agent said, and why it stopped.

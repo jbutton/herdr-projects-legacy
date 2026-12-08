@@ -82,6 +82,9 @@ The panel and the full screen have the same parts, in the same order:
 - **The description**: whole on the full screen, cut after about 400 characters beside the list. If the panel is too
   short for it and the settings, it is cut further, then becomes one line (`Description · alt+t shows it`), then goes:
   all of that before a single setting does.
+- **Options**, while the task asks you a question whose options the reviewer checked (`ask.review reviewer`): where
+  that look stands, then each option with the rules it breaks (red) and keeps (green) ([a question's
+  options](question-options.md)). Like what the task needs from you, it gives up lines only after every setting.
 - **Attempts**, for a task done several times at once: the reviewer's comparison, then each attempt
   ([several attempts](attempts.md)). While the task waits for your pick, it is headed `Pick one of 3`, in red, and is
   what it needs from you.

@@ -7,6 +7,7 @@ pub mod coord;
 pub mod kit;
 pub mod page;
 pub mod plan;
+pub mod question;
 pub mod reviews;
 pub mod settings;
 pub mod status;
@@ -71,6 +72,7 @@ pub fn panel(s: &mut State, t: &Theme, r: &Obj, width: usize, full: bool, fit: u
     };
     // Each part is drawn under a guard: one that fails says so in its place, and the rest is there.
     let mut each = |k: &mut Kit, name: &str, f: &dyn Fn(&mut Kit) -> bool| { let n = k.parts.len(); match super::guard::part(|| f(k)) { Ok(x) => { if x { cut = true; } } Err(why) => { k.parts.truncate(n); k.failed(name, &why); } } };
+    each(&mut k, "Options", &|k| question::question(k, &c, r));
     each(&mut k, "Plan", &|k| plan::plan(k, &c, r));
     each(&mut k, "Attempts", &|k| plan::attempts(k, &c, r));
     each(&mut k, "Report", &|k| { reviews::report(k, &c, r); false });

@@ -29,7 +29,7 @@ pub fn need_of(t: &Obj, approve: bool) -> Option<&'static str> {
     let st = t.s("stage");
     if st == "failed" || st == "nosummary" || (st == "stopped" && t.b("limitStop") && !crate::limits::run::waits_by_itself(t)) || (st == "approval" && review_failed(t)) { return Some("failed"); }
     if st == "approval" && (t.b("mergeFailed") || t.b("prFailure") || t.s("prState") == "failing") { return Some("failed"); }
-    if st == "asks" && t.s("kind") == "question" { return Some("asks"); }
+    if st == "asks" && t.s("kind") == "question" && !crate::ask::look::holds(t) { return Some("asks"); } // its options looked at first (ask/look.rs)
     // Work landed through code review on GitHub (`merge.by none`) waits for no yes: there is none to give.
     if approve && !held_for_you(t) && (st == "plan" || (st == "approval" && !t.b("failure") && !t.b("syncBlocked") && !crate::finish::code_review::is(t))) { return Some("yes"); }
     None

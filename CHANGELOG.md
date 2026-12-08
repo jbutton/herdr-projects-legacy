@@ -182,3 +182,9 @@ each. This copy makes no version tags yet, so the list is one section.
   agent is at rest; a chat-only task still ends only when you say so. Work with nothing to merge whose review ends while
   you are talking to its agent is done but keeps its space open for you, instead of closing it.
   ([#56](https://github.com/jbutton/herdr-projects-legacy/pull/56))
+- `ask.review reviewer` (off by default): when an agent stops to ask you a question that offers options (`(a) … (b) …`),
+  the reviewer first checks each option against the repo's `reviewer.instructions`, the task and what it was told
+  since, in a read-only mount, and says which rules each option keeps or breaks, quoting the rule, with its proof. The
+  question then waits for you as before with that verdict beside it (the task panel's **Options**, `details <id>`);
+  you still decide. A plan's review (`plan.approve reviewer`) is now given the repo's `reviewer.instructions` too.
+  ([#57](https://github.com/jbutton/herdr-projects-legacy/pull/57))

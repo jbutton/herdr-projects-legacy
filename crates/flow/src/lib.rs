@@ -7,6 +7,7 @@ pub use sw_core::*;
 
 pub mod actions;
 pub mod after;
+pub mod ask;
 pub mod attempts;
 pub mod automations;
 pub mod autopilot;

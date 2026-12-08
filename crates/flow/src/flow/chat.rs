@@ -54,11 +54,13 @@ pub fn begin(t: &mut Task, via: &str, running: bool) -> Began {
         c.del("held"); c.del("left");
         if !via.is_empty() { c.put("last", n); }
         if via == "board" { c.put("via", via); } // what herdr sees of words from the board is no chat in the terminal
-        return if c.b("during") && running && UNDER_REVIEW.contains(&t.s("stage")) { Began::During } else { Began::Rest };
+        let during = c.b("during");
+        return if during && running && UNDER_REVIEW.contains(&t.s("stage")) && !crate::ask::look::looking(t) { Began::During } else { Began::Rest };
     }
     let via = if via.is_empty() { "terminal" } else { via };
     if crate::sync::tree_of(t).is_empty() { return Began::No; }
-    if running && UNDER_REVIEW.contains(&t.s("stage")) {
+    // The reviewer's look at a question's options is no review of work: your words answer the question (ask/look.rs).
+    if running && UNDER_REVIEW.contains(&t.s("stage")) && !crate::ask::look::looking(t) {
         let head = crate::flow::git::head_of(Path::new(&crate::sync::tree_of(t)));
         t.put("chat", json!({ "at": n, "last": n, "via": via, "head": head, "during": true }));
         return Began::During;

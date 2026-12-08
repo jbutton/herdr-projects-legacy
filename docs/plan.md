@@ -52,7 +52,8 @@ the same part. You do one of two things:
 
 With `plan.approve: reviewer`, the reviewer (`reviewer.agent`, in a tab named `Plan review`) reads the plan and the code
 it speaks of, against the task's description and what you or a coordinator told the task since (they win where they
-differ: [how work gets done](how-work-gets-done.md)), and answers as it does for work: does building this plan do what
+differ: [how work gets done](how-work-gets-done.md)), and against the repo's `reviewer.instructions`, which it is given
+as they stand for the task, and answers as it does for work: does building this plan do what
 the task asked, and a list of findings by severity. [The gate](gate.md) decides by the same rule (`review.mustFix`):
 
 - the plan passes: the build goes on, and nobody is asked;

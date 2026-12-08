@@ -201,8 +201,9 @@ A chat-only task gets the warnings only: you are in that conversation.
 - **The reviewer**: its readings count for its program's window (the header, the next start). Under its program's
   `ask` and `defer` a review is held back or stopped for its own program's window, as above; under `allow` it runs on
   extra usage, as before. A hand-over of the review for any reason passes over one whose program is on extra usage
-  under that program's own `ask` or `defer`. A plan's review (`plan.approve reviewer`) is a review too. The reviewer's comparison of several attempts is
-  not held back.
+  under that program's own `ask` or `defer`. A plan's review (`plan.approve reviewer`) is a review too, and so is the
+  reviewer's look at a question's options (`ask.review reviewer`: [a question's options](question-options.md)). The
+  reviewer's comparison of several attempts is not held back.
 - **A turn the board starts by itself** (findings sent back, a failed check, pull-request feedback, a retry after a
   provider error) is not held back before it starts: the same reading stops it once it runs.
 
