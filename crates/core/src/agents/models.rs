@@ -5,7 +5,6 @@
 pub mod listed;
 pub mod same;
 pub mod say;
-pub mod server;
 
 use super::kinds::{kind, Kind};
 use crate::store::settings::values::distance;
@@ -89,7 +88,7 @@ pub fn why_not(k: &str, m: &str) -> Option<String> {
 pub fn how(k: &str) -> String {
     let Some(a) = kind(k) else { return String::new() };
     if a.model.is_empty() { return format!("{k} takes no model when the board starts it: choose it in {k}'s own settings."); }
-    if !a.models.server.is_empty() { return format!("the names {k} lists for the account it is signed in with"); }
+    if a.models.signin { return format!("the names {k} lists for the account it is signed in with"); }
     if !a.models.list.is_empty() { return format!("the names `{}` lists", list_command(k)); }
     if !a.models.aliases.is_empty() || !a.models.known.is_empty() { return format!("a short name ({}), each the newest of its kind, or a full name such as {}", a.models.aliases.join(", "), a.models.known.first().copied().unwrap_or("")); }
     format!("any name {k} takes (not checked: {k} has no list of them)")

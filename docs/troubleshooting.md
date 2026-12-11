@@ -63,7 +63,7 @@ Ended tasks clean up after themselves, and the board sweeps what they left once 
 
 ```
 $ herdr-projects set worker.agent codex/sol-6.1
-worker.agent: codex has no model "sol-6.1" for your ChatGPT sign-in (pro plan). Did you mean gpt-6.1-sol? It takes
+worker.agent: codex has no model "sol-6.1" for your ChatGPT sign-in. Did you mean gpt-6.1-sol? It takes
 gpt-6.1-sol, gpt-6-astra, gpt-6-sol, … (codex's own list for that sign-in). Write it after the program: codex/gpt-6.1-sol.
 ```
 

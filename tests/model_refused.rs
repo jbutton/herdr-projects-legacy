@@ -1,5 +1,5 @@
-//! Models and the account a program is signed in with (HP-33): Codex's names are those its app-server lists for that
-//! sign-in (a ChatGPT sign-in takes other names than an API key), and a model the program still refuses at a turn's
+//! Models and the account a program is signed in with (HP-33): Codex's names are those `codex debug models` lists for
+//! that sign-in, named by `codex login status` (a ChatGPT sign-in takes other names than an API key), and a model the program still refuses at a turn's
 //! end is caught: the program again on its own default model, once, and said so; else the reason in plain words and
 //! the next step. The endings are recorded ones (tests/fixtures/endings).
 use crate::common;
@@ -7,35 +7,36 @@ use common::*;
 use serde_json::{json, Value};
 use sw::agents::model_refused::{read, Refused};
 use sw::agents::models::listed::Names;
-use sw::agents::models::server::{read_page, signin_of};
+use sw::agents::kinds::Read;
+use sw::agents::models::listed::read as read_list;
+use sw::agents::sign_in::said_signin;
 use sw::json::*;
 use sw::store::handovers::{handover_line, handovers};
 use sw::store::settings::change::set_value;
 use sw::store::settings::lookup::Scope;
 
-/// What `codex app-server` answered for a ChatGPT sign-in on the pro plan (`model/list` with hidden ones, cut short).
-const CHATGPT_PAGE: &str = r#"{"data":[{"id":"gpt-6.1-sol","model":"gpt-6.1-sol","hidden":false,"isDefault":true},{"id":"gpt-6-luna","model":"gpt-6-luna","hidden":false,"isDefault":false},{"id":"codex-auto-review","model":"codex-auto-review","hidden":true,"isDefault":false}],"nextCursor":null}"#;
+/// What `codex debug models` printed for a ChatGPT sign-in (codex 0.173.0, cut short).
+const CHATGPT_CATALOG: &str = r#"{"models":[{"slug":"gpt-6.1-sol","visibility":"list"},{"slug":"gpt-6-luna","visibility":"list"},{"slug":"codex-auto-review","visibility":"hide"}]}"#;
 const CHATGPT: &str = "The 'sol-6.1' model is not supported when using Codex with a ChatGPT account.";
 fn work() -> Value { json!({ "files": { "f.txt": "v1\n" }, "commit": "v1", "note": "Did v1." }) }
 fn pass() -> Value { json!({ "verdict": { "meets": true, "findings": [], "text": "Looks right." } }) }
 /// The list Codex gave for the ChatGPT sign-in, as the board keeps it.
 fn chatgpt_list() {
     let now = sw::clock::now();
-    let v = json!({ "codex": { "at": now, "taken": ["gpt-6.1-sol", "gpt-6-luna", "codex-auto-review"], "shown": ["gpt-6.1-sol", "gpt-6-luna"], "signin": "ChatGPT sign-in (pro plan)", "from": "codex app-server" } });
+    let v = json!({ "codex": { "at": now, "taken": ["gpt-6.1-sol", "gpt-6-luna", "codex-auto-review"], "shown": ["gpt-6.1-sol", "gpt-6-luna"], "signin": "ChatGPT sign-in", "from": "" } });
     std::fs::write(sw::store::files::data_dir().join("models.json"), v.to_string()).unwrap();
 }
 fn worker_starts(w: &World) -> Vec<String> { calls(w).into_iter().filter(|c| c.starts_with("agent start") && !regex::Regex::new(r"^agent start \S+-r ").unwrap().is_match(c)).collect() }
 fn reviewer_starts(w: &World) -> Vec<String> { calls(w).into_iter().filter(|c| regex::Regex::new(r"^agent start \S+-r ").unwrap().is_match(c)).collect() }
 
 #[test]
-fn codex_s_names_are_those_its_app_server_lists_for_the_sign_in() {
-    let mut n = Names::default();
-    read_page(&serde_json::from_str(CHATGPT_PAGE).unwrap(), &mut n);
+fn codex_s_names_are_those_its_catalog_lists_for_the_sign_in() {
+    let n: Names = read_list(Read::Catalog, CHATGPT_CATALOG);
     assert_eq!(n.taken, ["gpt-6.1-sol", "gpt-6-luna", "codex-auto-review"]);
     assert_eq!(n.shown, ["gpt-6.1-sol", "gpt-6-luna"], "a hidden one is taken, not shown");
-    assert_eq!(signin_of(&json!({ "account": { "type": "chatgpt", "email": "x@y", "planType": "pro" } })), "ChatGPT sign-in (pro plan)");
-    assert_eq!(signin_of(&json!({ "account": { "type": "apiKey" } })), "API key");
-    assert_eq!(signin_of(&json!({ "account": null })), "");
+    assert_eq!(said_signin("Logged in using ChatGPT\n"), "ChatGPT sign-in");
+    assert_eq!(said_signin("Logged in using an API key - sk-proj-***abcd\n"), "API key");
+    assert_eq!(said_signin("Not logged in\n"), "");
 }
 
 #[test]
@@ -43,11 +44,11 @@ fn a_name_the_sign_in_cannot_use_is_refused_with_the_ones_it_can_and_the_one_it_
     let _w = world();
     chatgpt_list();
     let e = set_value("worker.agent", &json!("codex/sol-6.1"), &Scope::you()).unwrap_err();
-    assert_eq!(e.msg, "worker.agent: codex has no model \"sol-6.1\" for your ChatGPT sign-in (pro plan). Did you mean gpt-6.1-sol? It takes gpt-6.1-sol, gpt-6-luna (codex's own list for that sign-in). Write it after the program: codex/gpt-6.1-sol.");
+    assert_eq!(e.msg, "worker.agent: codex has no model \"sol-6.1\" for your ChatGPT sign-in. Did you mean gpt-6.1-sol? It takes gpt-6.1-sol, gpt-6-luna (codex's own list for that sign-in). Write it after the program: codex/gpt-6.1-sol.");
     set_value("worker.agent", &json!("codex/gpt-6.1-sol"), &Scope::you()).unwrap();
     let (v, text) = sw::agents::models::say::models_command("codex").unwrap();
-    assert_eq!(v["signin"], json!("ChatGPT sign-in (pro plan)"));
-    assert!(text.starts_with("codex takes the names codex lists for the account it is signed in with (here: your ChatGPT sign-in (pro plan))."), "{text}");
+    assert_eq!(v["signin"], json!("ChatGPT sign-in"));
+    assert!(text.starts_with("codex takes the names codex lists for the account it is signed in with (here: your ChatGPT sign-in)."), "{text}");
 }
 
 #[test]
