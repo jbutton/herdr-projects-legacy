@@ -61,7 +61,9 @@ From the one list of status words (`crates/core/src/status_words.rs`):
 
 Row 2 starts with a mark that turns while someone works on the entry: a yellow moon (`◐ ◓ ◑ ◒`) while the task's agent,
 its reviewer or a coordinator works, a grey arc (`◜ ◝ ◞ ◟`) while the board runs its own step (starting, setting up,
-checking, pushing, merging). Nobody at work, no mark. Herdr's own dot reads only the pane, so a task the board checks has
+checking, pushing, merging). A task that waits shows the board's own clock (`◷`, in the queue's magenta), standing
+still: waiting for a free slot, for other tasks, or stopped to carry on by itself at its usage window's reset or when its
+run window opens (`waiting for the usage window`, `waiting for its window`). Nobody at work, no mark. Herdr's own dot reads only the pane, so a task the board checks has
 an idle dot; this mark says something still happens.
 
 - Only the entry of whoever works: while the reviewer works, the reviewer's entry turns and the agent's does not.

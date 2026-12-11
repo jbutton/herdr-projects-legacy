@@ -11,7 +11,7 @@ use sw::board::state::State;
 use sw::board::theme::Theme;
 use sw::board::view::row::{row, row_layout};
 use sw::flow::sidebar_entry::{coordinator_entry, entry_of, reviewer_entry, task_name, Entry, CAP};
-use sw::flow::sidebar_spin::{frames, next, row_value, spin_args, Shown, Spin, AGENT_FRAMES, BOARD_FRAMES};
+use sw::flow::sidebar_spin::{frames, next, row_value, spin_args, Shown, Spin, AGENT_FRAMES, BOARD_FRAMES, WAIT_FRAMES};
 use sw::json::*;
 use sw::shown::row_says::{row_fields, sentence};
 use sw::shown::states::as_row;
@@ -125,6 +125,10 @@ fn the_mark_turns_on_the_entry_of_whoever_works_and_on_no_other() {
         (json!({ "stage": "asks", "state": "blocked", "kind": "question" }), None, None),
         (json!({ "stage": "stopped", "state": "idle" }), None, None),
         (json!({ "stage": "done", "state": "done" }), None, None),
+        // it waits, nobody works: the still clock, never a moon, though the row's state is "working"
+        (json!({ "stage": "queued", "state": "working" }), Some(Spin::Wait), Some(Spin::Wait)),
+        (json!({ "stage": "stopped", "state": "working", "limitStop": { "what": "usage", "limit": "codex", "role": "reviewer", "how": "defer", "resets": now + 3_600_000 } }), Some(Spin::Wait), Some(Spin::Wait)),
+        (json!({ "stage": "stopped", "state": "working", "limitStop": { "what": "window", "limit": "nights" } }), Some(Spin::Wait), Some(Spin::Wait)),
     ];
     for (patch, agent, reviewer) in cases {
         let t = with(&base, patch.clone());
@@ -133,6 +137,24 @@ fn the_mark_turns_on_the_entry_of_whoever_works_and_on_no_other() {
     }
     assert_eq!(coordinator_entry("working", 0, "").spin, Some(Spin::Agent));
     assert_eq!(coordinator_entry("idle", 0, "").spin, None);
+    drop(w);
+}
+
+#[test]
+fn a_task_stopped_to_wait_for_its_window_says_so_and_is_never_working() {
+    let w = world();
+    let id = w.add("Daily retro");
+    let now = sw::clock::now();
+    let base = with(&task(&id), json!({ "agent": "claude", "app": "claude", "link": { "pane": "w1:p1", "socket": "x" }, "stage": "stopped", "state": "working" }));
+    let usage = with(&base, json!({ "msg": "Reviewing: waiting for the usage window: resets Tue 08:00", "limitStop": { "what": "usage", "limit": "codex", "role": "reviewer", "how": "defer", "resets": now + 3_600_000 } }));
+    let e = entry_of(&usage, "", now);
+    assert_eq!(e.place, "waiting for the usage window", "{e:?}");
+    assert!(!e.stands.contains("working"), "{e:?}");
+    let window = with(&base, json!({ "limitStop": { "what": "window", "limit": "nights" } }));
+    assert_eq!(entry_of(&window, "", now).place, sw::run_window::words::WAITS);
+    // A stop that waits for you (`ask`) is no wait of its own: no clock.
+    let ask = with(&base, json!({ "state": "blocked", "limitStop": { "what": "usage", "limit": "codex", "how": "ask", "resets": now + 3_600_000 } }));
+    assert_ne!(entry_of(&ask, "", now).spin, Some(Spin::Wait));
     drop(w);
 }
 
@@ -162,8 +184,11 @@ fn each_write_moves_the_mark_on_a_frame_at_most_about_once_a_second_and_takes_it
     assert_eq!(spin_args(Some(Shown { spin: Spin::Board, at: 2, when: 0 })), vec!["--token", "activity=◞", "--ttl-ms", "4000"]);
     assert_eq!(spin_args(None), vec!["--clear-token", "activity"]);
     // Every frame is one cell, and the two marks share none.
-    for f in AGENT_FRAMES.iter().chain(BOARD_FRAMES.iter()) { assert_eq!(sw::text::width(f), 1, "{f}"); }
-    assert!(frames(Spin::Agent).iter().all(|f| !frames(Spin::Board).contains(f)));
+    for f in AGENT_FRAMES.iter().chain(BOARD_FRAMES.iter()).chain(WAIT_FRAMES.iter()) { assert_eq!(sw::text::width(f), 1, "{f}"); }
+    assert!(frames(Spin::Agent).iter().all(|f| !frames(Spin::Board).contains(f) && !frames(Spin::Wait).contains(f)));
+    assert!(frames(Spin::Board).iter().all(|f| !frames(Spin::Wait).contains(f)));
+    // The clock stands still: every write the same frame.
+    assert_eq!(spin_args(Some(Shown { spin: Spin::Wait, at: 3, when: 0 })), vec!["--token", "activity=◷", "--ttl-ms", "4000"]);
 }
 
 #[test]
@@ -173,6 +198,7 @@ fn the_row_colours_each_frame_in_the_themes_colours_and_herdr_accepts_the_block(
     // herdr's default theme, Catppuccin: its yellow for an agent, its light grey for the board.
     assert!(v.starts_with("{ token = \"$activity\", rules = [{ equals = \"◐\", fg = \"#f9e2af\", bold = true }"), "{v}");
     assert!(v.contains("{ equals = \"◟\", fg = \"#a6adc8\" }"), "{v}");
+    assert_eq!(v.matches("equals = \"◷\"").count(), 1, "the clock's one rule: {v}");
     let block = sw::extras::block_text("sidebar", "");
     assert!(block.contains(&format!("[{v}, \"agent\"]")), "{block}");
     // The block parses as TOML; where herdr is installed, herdr's own check takes it.
