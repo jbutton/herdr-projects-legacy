@@ -3,7 +3,8 @@
 //! `working`, `asleep`, `at its limit`, `on`), its line (`autopilot on · every 1h + events · last HSW-92 · next in
 //! 40m`), its row's status line, as a task's (`Autopilot · next check-in in 12m · 3 of 20 today`, `Working on HSW-92`,
 //! `Autopilot idle: last 3 wakes added nothing · …`, `Autopilot stalled: no check-in for 3h · …`),
-//! its goal, today's counts, its settings in plain words (`*` on this time's) and its last wakes.
+//! its goal, today's counts, its settings in plain words (`*` on this time's: `May touch` says whether it answers the
+//! questions of your tasks) and its last wakes.
 use super::care::needing;
 use super::limits::{board_tasks, room, today};
 use super::record::{get, scope_of, tasks, words};
@@ -100,7 +101,7 @@ pub fn settings_of(co: &Co) -> Vec<(String, String, bool)> {
         ("Hours".into(), w("autopilot.hours"), once(&["autopilot.hours"])),
         ("Limits".into(), format!("{} tasks a day · {} at once · {} wakes a day · gap {}", w("autopilot.tasksPerDay"), w("autopilot.tasksAtOnce"), w("autopilot.wakesPerDay"), w("autopilot.gap")), once(&["autopilot.tasksPerDay", "autopilot.tasksAtOnce", "autopilot.wakesPerDay", "autopilot.gap"])),
         ("May set".into(), if w("autopilot.mayChange") == "none" { "nothing".into() } else { w("autopilot.mayChange") }, once(&["autopilot.mayChange"])),
-        ("May touch".into(), if w("autopilot.scope") == "all" { "its own and your to-do tasks".into() } else { "only its own tasks".into() }, once(&["autopilot.scope"])),
+        ("May touch".into(), match (w("autopilot.scope") == "all", w(super::yours::ANSWER) == "yes") { (true, a) => format!("its own and your to-do tasks{}", if a { ", and answers the questions of your tasks" } else { "" }), (false, true) => "its own tasks, and answers the questions of your tasks".into(), _ => "only its own tasks".into() }, once(&["autopilot.scope", super::yours::ANSWER])),
         ("Says yes".into(), if w("autopilot.approve") == "yes" { "for the tasks it looks after".into() } else { "never (merge.by decides)".into() }, once(&["autopilot.approve"])),
         ("Also".into(), format!("retries {} · {} · starts tasks {} · needs you after {} · settings file {}", w("autopilot.retries"), if w("autopilot.releases") == "yes" { "may add releases" } else { "no releases" }, if w("autopilot.startAtOnce") == "yes" { "at once" } else { "when it says" }, w("autopilot.needsYouAfter"), if w("autopilot.repoFileWaits") == "no" { "may merge" } else { "waits for you" }),
             once(&["autopilot.retries", "autopilot.releases", "autopilot.startAtOnce", "autopilot.needsYouAfter", "autopilot.repoFileWaits", "autopilot.switchOthers"])),

@@ -3,7 +3,7 @@
 //! the coordinator works toward its goal with ordinary tasks, within its limits. Off, the coordinator is exactly as it
 //! always was. One area per file: its record (record.rs), switching it (switch.rs, command.rs), waking it (tick.rs,
 //! events.rs, asks.rs, reviewed.rs, look.rs, idle.rs, wake.rs, half_typed.rs), what its turn may do and read (turn.rs,
-//! allow.rs, add.rs, limits.rs, care.rs, history.rs), what the board shows of it (shown.rs), and other machines'
+//! allow.rs, add.rs, limits.rs, care.rs, history.rs, yours.rs), what the board shows of it (shown.rs), and other machines'
 //! (far.rs, heard.rs).
 pub mod add;
 pub mod allow;
@@ -25,3 +25,4 @@ pub mod switch;
 pub mod tick;
 pub mod turn;
 pub mod wake;
+pub mod yours;

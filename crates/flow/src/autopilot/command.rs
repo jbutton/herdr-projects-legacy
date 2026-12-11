@@ -30,7 +30,8 @@ fn line(co: &Co) -> (Value, String) {
     (Value::Object(j), said)
 }
 /// One coordinator's autopilot whole, as it stands now: its state, goal, today's counts, its tasks under way and
-/// those that need looking after, and its settings in plain words. A wake says only why it woke: this is the rest.
+/// those that need looking after, the questions of your tasks it may answer, and its settings in plain words. A wake
+/// says only why it woke: this is the rest.
 fn show(co: &Co) -> (Value, String) {
     let (v, _) = line(co);
     if !v.b("on") { return (v, format!("{}: autopilot off.", co.name())); }
@@ -43,9 +44,13 @@ fn show(co: &Co) -> (Value, String) {
     let none = |l: Vec<String>| if l.is_empty() { "none".to_string() } else { l.join(", ") };
     let mut said = vec![format!("{}: {}", co.name(), v.s("line")), format!("Now: {}", v.s("status")), format!("Goal: {}", v.s("goal")), format!("Today: {}", v.s("today")),
         format!("Under way: {}", none(busy)), format!("Needs looking after: {}", none(needs))];
-    // A question of a task it added in a turn of yours: it reads it and tells you, never answers it (asks.rs).
-    let theirs: Vec<String> = board.iter().filter(|t| super::asks::of_your_turn(co, &ap, t)).map(|t| tag(t.s("id"))).collect();
+    // A question of a task it added in a turn of yours: it reads it and tells you, never answers it (asks.rs), unless
+    // `autopilot.answerYours yes` lets it answer that one, as every task of yours in its area that asks (yours.rs).
+    let may = |t: &Obj| super::yours::may_answer(co, &ap, t);
+    let theirs: Vec<String> = board.iter().filter(|t| super::asks::of_your_turn(co, &ap, t) && !may(t)).map(|t| tag(t.s("id"))).collect();
     if !theirs.is_empty() { said.push(format!("Has a question, added in the human's turn (read it and tell the human; not yours to answer): {}", theirs.join(", "))); }
+    let answer: Vec<String> = board.iter().filter(|t| may(t)).map(|t| tag(t.s("id"))).collect();
+    if !answer.is_empty() { said.push(format!("The human's tasks that wait with a question (autopilot.answerYours yes: yours to answer once decided; re-read each first, then tell the human in one line what you sent): {}", answer.join(", "))); }
     // The same for a review's end of such a task (reviewed.rs).
     let ended: Vec<String> = super::reviewed::of_your_turn(co, &ap, &board).into_iter().map(|(id, w)| format!("{} ({w})", tag(&id))).collect();
     if !ended.is_empty() { said.push(format!("Review ended, added in the human's turn (read it and tell the human; not yours to act on): {}", ended.join(", "))); }
