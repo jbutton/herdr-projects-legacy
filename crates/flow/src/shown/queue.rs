@@ -5,8 +5,11 @@
 //! that waits for room on a disk (leftovers/room.rs) keeps its place, and says it waits for disk space, not a slot.
 use crate::json::*;
 
-/// Queued: started, no slot yet, or queued after other tasks to be done.
-pub fn queued(r: &Obj) -> bool { (r.s("stage") == "queued" || waits_after(r)) && !r.b("archivedAt") }
+/// Queued: started, no slot yet, queued after other tasks to be done, or stopped to wait by itself for its usage or run
+/// window (`held`): it waits, nobody works on it, so it is never a moon.
+pub fn queued(r: &Obj) -> bool { (r.s("stage") == "queued" || waits_after(r) || held(r)) && !r.b("archivedAt") }
+/// Stopped to wait by itself, not for you: for its usage window's reset or for its run window to open (limits/run.rs).
+pub fn held(r: &Obj) -> bool { crate::limits::run::waits_by_itself(r) }
 /// Queued after other tasks to be done (after.rs), and nothing in the way: one whose wait went wrong waits for you.
 pub fn waits_after(r: &Obj) -> bool { r.s("stage") == crate::after::STAGE && !r.b("afterBlocked") && !r.b("archivedAt") }
 /// The waiting tasks of one herdr session, in the order they get a slot: the first to wait first.
@@ -45,11 +48,13 @@ pub fn waits_for(r: &Obj) -> &'static str { if waits_disk(r) { DISK } else { WAI
 /// "waiting for a free slot, Q#2", "waiting for disk space, Q#1", or "queued after HSW-6": where a queued task stands, in words.
 pub fn words(r: &Obj) -> String {
     if waits_after(r) { return crate::after::row_line(r); }
-    if waits_usage(r) || waits_window(r) { return r.t("msg"); }
+    if waits_usage(r) || waits_window(r) || held(r) { return r.t("msg"); }
     let (w, q) = (waits_for(r), tag(r)); if q.is_empty() { w.into() } else { format!("{w}, {q}") }
 }
 /// The same in a word or two, for herdr's sidebar (its place is beside it): "queued", or "waiting for disk space".
-pub fn short(r: &Obj) -> &'static str { if waits_disk(r) { DISK } else if waits_usage(r) { USAGE } else if waits_window(r) { crate::run_window::words::WAITS } else { crate::status_words::QUEUED } }
+pub fn short(r: &Obj) -> &'static str {
+    if waits_disk(r) { DISK } else if waits_usage(r) || crate::usage::words::waits_window(r) { USAGE } else if waits_window(r) || crate::run_window::words::paused(r) { crate::run_window::words::WAITS } else { crate::status_words::QUEUED }
+}
 pub const WAITING: &str = "waiting for a free slot";
 pub const DISK: &str = "waiting for disk space";
 pub const USAGE: &str = "waiting for the usage window";

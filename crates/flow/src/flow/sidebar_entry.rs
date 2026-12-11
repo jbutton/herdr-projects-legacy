@@ -35,8 +35,9 @@ pub fn entry_of(t: &Obj, who_is: &str, now: i64) -> Entry {
     // An agent that took over from another is named: `agent codex · working`, `reviewer pi · under review`.
     let whose = if !who_is.is_empty() { who_is.to_string() } else if at_who == who::REVIEWER { who::AGENT.into() } else { at_who.clone() };
     let took = if whose == who::REVIEWER { agent_of(t.s("reviewerOn")).kind } else if whose == who::AGENT && t.b("on") { t.t("agent") } else { String::new() };
-    // The turning mark: on the entry of whoever works (the agent's while the reviewer works is still), or the board's step.
-    let spin = if at_who == who::BOARD { Some(Spin::Board) } else if (at_who == who::AGENT || at_who == who::REVIEWER) && whose == at_who { Some(Spin::Agent) } else { None };
+    // The turning mark: on the entry of whoever works (the agent's while the reviewer works is still), or the board's step;
+    // a task that waits by itself (a slot, other tasks, its usage or run window) has the still clock; one that waits for you none.
+    let spin = if crate::shown::queue::queued(&r) && r.s("state") != "blocked" { Some(Spin::Wait) } else if at_who == who::BOARD { Some(Spin::Board) } else if (at_who == who::AGENT || at_who == who::REVIEWER) && whose == at_who { Some(Spin::Agent) } else { None };
     let first = [whose, took].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
     let place = [first, at_stand].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(SEP);
     let tagsets = [f.review.text(), f.pr.text()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");

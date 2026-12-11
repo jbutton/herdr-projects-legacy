@@ -193,3 +193,8 @@ each. This copy makes no version tags yet, so the list is one section.
   never a permission or approval prompt or a chat-only task, and nothing else of yours. `autopilot show` says so, and each answer is kept
   on the task under `sentByAutopilot` in `details`. A wake may also `describe` its own tasks now, whatever the setting.
   ([#58](https://github.com/jbutton/herdr-projects-legacy/pull/58))
+- A task stopped to carry on by itself at its usage window's reset (`usage.extra defer`) or when its run window opens
+  no longer shows herdr's sidebar a turning moon and `agent · working`: it says `waiting for the usage window` (or
+  `waiting for its window`) beside a still `◷`, the board's own mark for a task that waits, which its board row now
+  shows too, in the queue's colour. Every queued task gets the same `◷` in the sidebar.
+  ([#59](https://github.com/jbutton/herdr-projects-legacy/pull/59))
