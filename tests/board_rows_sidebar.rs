@@ -129,6 +129,8 @@ fn the_mark_turns_on_the_entry_of_whoever_works_and_on_no_other() {
         (json!({ "stage": "queued", "state": "working" }), Some(Spin::Wait), Some(Spin::Wait)),
         (json!({ "stage": "stopped", "state": "working", "limitStop": { "what": "usage", "limit": "codex", "role": "reviewer", "how": "defer", "resets": now + 3_600_000 } }), Some(Spin::Wait), Some(Spin::Wait)),
         (json!({ "stage": "stopped", "state": "working", "limitStop": { "what": "window", "limit": "nights" } }), Some(Spin::Wait), Some(Spin::Wait)),
+        // queued, but held for extra usage until you say (`usageWait.you`): it waits for you, no clock
+        (json!({ "stage": "queued", "state": "blocked", "kind": "question", "usageWait": { "you": true } }), None, None),
     ];
     for (patch, agent, reviewer) in cases {
         let t = with(&base, patch.clone());
