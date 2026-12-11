@@ -127,10 +127,8 @@ fn real_programs_the_list_is_asked_of_the_program_and_kept() {
     let bin = w.base.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let count = w.base.join("asked");
-    // Its app-server answers for a ChatGPT sign-in, as `codex app-server` does: JSON-RPC, one line each way.
-    let page = r#"{"id":1,"result":{"data":[{"id":"gpt-6.1-sol","model":"gpt-6.1-sol","hidden":false},{"id":"gpt-6-luna","model":"gpt-6-luna","hidden":false},{"id":"codex-auto-review","model":"codex-auto-review","hidden":true}],"nextCursor":null}}"#;
-    let account = r#"{"id":2,"result":{"account":{"type":"chatgpt","email":"x@y","planType":"pro"},"requiresOpenaiAuth":true}}"#;
-    std::fs::write(bin.join("codex"), format!("#!/bin/sh\necho \"$1\" >> {}\nif [ \"$1\" = app-server ]; then\n  while read l; do case \"$l\" in *'\"model/list\"'*) printf '%s\\n' '{page}';; *'\"account/read\"'*) printf '%s\\n' '{account}';; esac; done\n  exit 0\nfi\nprintf '%s' '{CODEX}'\n", count.display())).unwrap();
+    // Signed in with ChatGPT, as codex 0.173.0 says it; its catalog from `codex debug models`. Never its app-server.
+    std::fs::write(bin.join("codex"), format!("#!/bin/sh\necho \"$1\" >> {}\n[ \"$1\" = app-server ] && exit 3\nif [ \"$1 $2\" = 'login status' ]; then echo 'Logged in using ChatGPT'; exit 0; fi\nprintf '%s' '{CODEX}'\n", count.display())).unwrap();
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(bin.join("codex"), std::fs::Permissions::from_mode(0o755)).unwrap();
     let run = |args: &[&str]| { let o = std::process::Command::new(env!("CARGO_BIN_EXE_herdr-projects")).args(args).current_dir(&w.root)
@@ -139,19 +137,18 @@ fn real_programs_the_list_is_asked_of_the_program_and_kept() {
     let asked = || std::fs::read_to_string(&count).unwrap_or_default().lines().count();
     let (code, _, err) = run(&["set", "worker.agent", "codex/gpt-5.5"]);
     assert_eq!(code, 1);
-    assert!(err.contains("codex has no model \"gpt-5.5\" for your ChatGPT sign-in (pro plan). It takes gpt-6.1-sol, gpt-6-luna (codex's own list for that sign-in)"), "{err}");
-    assert_eq!(asked(), 1, "asked once: the list it gave is under a minute old");
-    assert_eq!(std::fs::read_to_string(&count).unwrap(), "app-server\n", "its app-server, for the account it is signed in with");
+    assert!(err.contains("codex has no model \"gpt-5.5\" for your ChatGPT sign-in. It takes gpt-6.1-sol, gpt-6-luna (codex's own list for that sign-in)"), "{err}");
+    assert_eq!(std::fs::read_to_string(&count).unwrap(), "debug\nlogin\n", "its catalog and its sign-in, once: the list it gave is under a minute old");
     let (code, out, err) = run(&["set", "worker.agent", "codex/gpt-6-luna"]);
     assert_eq!(code, 0, "{err}");
     assert!(out.contains("codex/gpt-6-luna"));
-    assert_eq!(asked(), 1, "kept: not asked again");
+    assert_eq!(asked(), 2, "kept: not asked again");
     let (_, out, _) = run(&["models", "codex"]);
     assert!(out.contains("codex/gpt-6.1-sol\ncodex/gpt-6-luna"), "{out}");
-    assert!(out.contains("(here: your ChatGPT sign-in (pro plan))"), "{out}");
-    // An app-server that gives no list (an older codex): its list command instead, with no sign-in to name.
+    assert!(out.contains("(here: your ChatGPT sign-in)"), "{out}");
+    // A sign-in command that names no sign-in: its list all the same, with no sign-in to name.
     std::fs::remove_file(sw::store::files::data_dir().join("models.json")).unwrap();
-    std::fs::write(bin.join("codex"), format!("#!/bin/sh\necho \"$1\" >> {}\n[ \"$1\" = app-server ] && exit 1\nprintf '%s' '{CODEX}'\n", count.display())).unwrap();
+    std::fs::write(bin.join("codex"), format!("#!/bin/sh\necho \"$1\" >> {}\n[ \"$1\" = login ] && exit 1\nprintf '%s' '{CODEX}'\n", count.display())).unwrap();
     let (code, _, err) = run(&["set", "worker.agent", "codex/gpt-5.5"]);
     assert_eq!(code, 1);
     assert!(err.contains("codex has no model \"gpt-5.5\". It takes gpt-6.1-sol, gpt-6-luna (from `codex debug models`)"), "{err}");

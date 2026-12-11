@@ -2,6 +2,8 @@
 //! starts. A signed-out Codex comes up at its sign-in page, which herdr reads as idle (codex 0.167.2, herdr 0.9.3), so
 //! the brief typed in would only press its first choice. "Not logged in" counts only where the provider needs that
 //! sign-in: Codex says "Not logged in" on a `model_provider` of yours that needs no OpenAI sign-in, and works there.
+//! Only the program's documented commands are asked, never its app-server: OpenAI does not permit app-server sign-in
+//! for other services (docs/how-work-gets-done.md).
 //! The answer is kept in the board's data folder (signins.json): one it can start on for a minute, a signed-out one not
 //! at all, so signing in counts at the very next review.
 use super::kinds::{kind, program};
@@ -29,17 +31,21 @@ fn file() -> PathBuf { data_dir().join("signins.json") }
 pub fn status_line(k: &str) -> String { kind(k).and_then(|a| a.login.as_ref()).map(|l| std::iter::once(program(k)).chain(l.status.iter().copied()).collect::<Vec<_>>().join(" ")).unwrap_or_default() }
 /// The command that signs it in (`codex login`).
 pub fn how(k: &str) -> &str { kind(k).and_then(|a| a.login.as_ref()).map(|l| l.how).unwrap_or(k) }
-/// Does the provider it is set to need its sign-in? Its app-server says, where it has one (Codex's `account/read`:
-/// `requiresOpenaiAuth`, and no account); else, or when that gives no answer, a provider of your own needs none
-/// (models/listed.rs `own_provider`: Codex's `model_provider`, Claude Code's `ANTHROPIC_BASE_URL` or a cloud).
-fn needs_sign_in(k: &str) -> bool {
-    let server = kind(k).map(|a| a.models.server).unwrap_or(&[]);
-    if !server.is_empty() {
-        if let Ok(r) = super::models::server::account(program(k), server, WAIT_MS) {
-            if let Some(needs) = r.at("requiresOpenaiAuth").as_bool() { return needs && r.at("account").is_null(); }
-        }
-    }
-    !super::models::listed::own_provider(k)
+/// Does the provider it is set to need its sign-in? A provider of your own needs none (models/listed.rs
+/// `own_provider`: Codex's `model_provider`, Claude Code's `ANTHROPIC_BASE_URL` or a cloud).
+fn needs_sign_in(k: &str) -> bool { !super::models::listed::own_provider(k) }
+/// The sign-in a status line names, as a person says it: Codex's "Logged in using ChatGPT" is "ChatGPT sign-in",
+/// "Logged in using an API key - sk-…" is "API key"; "" for anything else.
+pub fn said_signin(said: &str) -> String {
+    static RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)logged in using (?:an? )?(chatgpt|api key)").unwrap());
+    match RE.captures(said).map(|c| c[1].to_lowercase()) { Some(w) if w == "chatgpt" => "ChatGPT sign-in".into(), Some(_) => "API key".into(), None => String::new() }
+}
+/// The sign-in it is signed in with, as its own status command names it (`codex login status`); "" when it cannot say.
+pub fn named(k: &str) -> String {
+    let Some(l) = kind(k).and_then(|a| a.login.as_ref()) else { return String::new() };
+    use std::process::{Command, Stdio};
+    let Ok(child) = Command::new(program(k)).args(l.status).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() else { return String::new() };
+    match crate::herdr::cli::wait_with_timeout(child, WAIT_MS) { Ok(r) if r.status == 0 => said_signin(&format!("{}\n{}", r.stdout, r.stderr)), _ => String::new() }
 }
 /// Asked of the program now, and kept.
 pub fn ask(k: &str) -> Sign {

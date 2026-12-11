@@ -26,7 +26,7 @@ pub static KINDS: &[Kind] = &[
         // Auto review: its own reviewer approves or refuses each request for approval, in its workspace-write sandbox.
         access_auto: Some((&["--approve-for-me", "--no-daemon"], "0.147.0")),
         fast: true, tokens: true, rules_file: Some("AGENTS.md"), since: &[("--no-daemon", "0.156.0")], reads_turn: true, model: &["-m", "{}"],
-        models: Models { list: &["debug", "models"], read: Read::Catalog, server: &["app-server"], example: "codex/gpt-6.1-sol", ..NO_MODELS },
+        models: Models { list: &["debug", "models"], read: Read::Catalog, signin: true, example: "codex/gpt-6.1-sol", ..NO_MODELS },
         effort: &["-c", "model_reasoning_effort=\"{}\""], resume: &["resume", "{}"], integration: "codex",
         login: Some(Login { status: &["login", "status"], how: "codex login" }),
         // With a hook new or changed (yours, or a repo's .codex/hooks.json) Codex 0.167.2 shows "Hooks need review"

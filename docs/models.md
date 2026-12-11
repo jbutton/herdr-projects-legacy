@@ -37,7 +37,7 @@ each program names its models its own way:
 | Program | Written as | Its names |
 |---|---|---|
 | `claude` | `claude/opus`, `claude/claude-opus-5-5`, `claude/claude-opus-5-5[1m]` | a short name (`default`, `fable`, `opus`, `sonnet`, `haiku`, `opusplan`: each the newest of its kind) or one of its full names (`herdr-projects models claude`) |
-| `codex` | `codex/gpt-6.1-sol` | what Codex lists for the account it is signed in with (its app-server's `model/list`; `codex debug models` when that cannot be asked) |
+| `codex` | `codex/gpt-6.1-sol` | what `codex debug models` lists for the account it is signed in with |
 | `pi` | `pi/anthropic/claude-opus-5-5` (its provider first), `pi/anthropic/claude-opus-5-5:high` | what `pi --list-models` lists |
 | `cursor` | `cursor/claude-opus-5-5-high`, `cursor/claude-opus-4-8[effort=high]` | what `cursor-agent models` lists; a listed model's name without its last part takes parameters in brackets |
 | `opencode` | `opencode/anthropic/claude-opus-5-5` (its provider first) | what `opencode models` lists |
@@ -54,7 +54,7 @@ Not found out later, when the agent fails to start. The answer says what the pro
 
 ```
 $ herdr-projects set worker.agent codex/sol-6.1
-worker.agent: codex has no model "sol-6.1" for your ChatGPT sign-in (pro plan). Did you mean gpt-6.1-sol? It takes
+worker.agent: codex has no model "sol-6.1" for your ChatGPT sign-in. Did you mean gpt-6.1-sol? It takes
 gpt-6.1-sol, gpt-6-astra, gpt-6-sol, … (codex's own list for that sign-in). Write it after the program: codex/gpt-6.1-sol.
 ```
 
@@ -62,9 +62,9 @@ gpt-6.1-sol, gpt-6-astra, gpt-6-sol, … (codex's own list for that sign-in). Wr
   on it is asked again first, so a model the program has just added is taken at once.
 - **Codex's names depend on how you signed in.** A ChatGPT sign-in takes other names than an API key, and a name that is
   fine elsewhere is refused by Codex at the first turn ("The 'sol-6.1' model is not supported when using Codex with a
-  ChatGPT account"). So the board asks Codex itself, through its app-server, which names this sign-in can use and which
-  sign-in it is (`herdr-projects models codex` says it). Where the app-server cannot be asked (an older Codex), it reads
-  `codex debug models`.
+  ChatGPT account"). So the board asks Codex itself: `codex debug models` for the names, and `codex login status` for
+  which sign-in it is (`herdr-projects models codex` says it). It never asks Codex's app-server: OpenAI does not permit
+  app-server sign-in for other services, which is why upstream Shepherdr dropped it too (#1624).
 - pi, cursor and opencode list only the models their own sign-ins and keys reach, so their lists are already yours.
 - **When the list cannot be read** (the program is installed but not logged in, offline, or its list command fails), the
   name is refused too, with what the program said. Run its list command in a terminal to fix that, or leave the model
@@ -132,7 +132,7 @@ that at the end of the turn and never leaves the task in the agent with only its
 ## A new program
 
 How a program's models are listed and read is one entry in its row of the table of programs
-(`crates/core/src/agents/kinds/`, `models`): the command that lists them and its format (and Codex's app-server, `server`),
+(`crates/core/src/agents/kinds/`, `models`): the command that lists them and its format (and `signin`, where its sign-in command names the sign-in),
 or its short and full names. A
 program with neither is not checked. Its effort levels are read from its `--help` unless its row says otherwise
 (`efforts_read`: Codex's catalog, or only the table); its `efforts` are the levels used when they cannot be read.

@@ -1,6 +1,6 @@
-//! The model names a program lists itself (kinds.rs `models.list`, or its app-server for the account it is signed in
-//! with: models/server.rs), asked of the program and kept for an hour in models.json, and read by the program's own
-//! format; or why they could not be had.
+//! The model names a program lists itself (kinds.rs `models.list`: Codex's `codex debug models`, its catalog for the
+//! account it is signed in with), asked of the program and kept for an hour in models.json, and read by the program's
+//! own format; or why they could not be had. Never its app-server (docs/models.md).
 use super::super::homes::codex_file;
 use super::super::kinds::{kind, program, Read};
 use crate::clock::now;
@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 const KEPT: i64 = 3_600_000;
 const RUN_MS: u64 = 10_000;
 /// The names a program takes, and the ones it shows (codex hides some it still takes). `signin`: the sign-in they are
-/// for, where the program said it ("ChatGPT sign-in (pro plan)"); `from`: the command that said them, "" for its list's.
+/// for, where the program said it ("ChatGPT sign-in"); `from`: the command that said them, "" for its list's.
 #[derive(Clone, Debug, Default)]
 pub struct Names { pub taken: Vec<String>, pub shown: Vec<String>, pub signin: String, pub from: String }
 
@@ -58,14 +58,10 @@ pub fn listed(k: &str, fresh: bool) -> Listing {
     if had.at("taken").is_array() && age < KEPT && !(fresh && age >= 60_000) { return kept(had); }
     // The tests never run a real program: they write models.json themselves.
     if crate::util::env_set("HERDR_PROJECTS_NO_MODEL_LIST") { return kept(had); }
-    // Its app-server first: the names of the account it is signed in with. Its list command when that cannot be asked.
-    let served = if a.models.server.is_empty() { Err(String::new()) } else { super::server::ask(program(k), a.models.server) };
-    let names = match served {
-        Ok(Some(n)) => n,
-        Ok(None) => return Listing::Unchecked,
-        Err(_) => match run(program(k), a.models.list) { Ok(Some(out)) => read(a.models.read, &out), Ok(None) => return Listing::Unchecked, Err(why) => return Listing::Failed(why) },
-    };
+    let mut names = match run(program(k), a.models.list) { Ok(Some(out)) => read(a.models.read, &out), Ok(None) => return Listing::Unchecked, Err(why) => return Listing::Failed(why) };
     if names.taken.is_empty() { return Listing::Failed(format!("`{}` listed no models", list_command(k))); }
+    // The sign-in they are for, as its own sign-in command says it.
+    if a.models.signin { names.signin = super::super::sign_in::named(k); }
     let mut all = read_obj(&file()).unwrap_or_default();
     all.put(k, json!({ "at": now(), "taken": names.taken, "shown": names.shown, "signin": names.signin, "from": names.from }));
     let _ = write_json(&file(), &Value::Object(all));

@@ -198,3 +198,7 @@ each. This copy makes no version tags yet, so the list is one section.
   `waiting for its window`) beside a still `◷`, the board's own mark for a task that waits, which its board row now
   shows too, in the queue's colour. Every queued task gets the same `◷` in the sidebar.
   ([#59](https://github.com/jbutton/herdr-projects-legacy/pull/59))
+- The board never talks to Codex's app-server, whose sign-in OpenAI does not permit for other services (upstream
+  Shepherdr dropped it in #1624): Codex's model names come from `codex debug models`, the sign-in they are for from
+  `codex login status` ("ChatGPT sign-in", no longer with its plan), and whether a provider of yours needs a sign-in
+  from Codex's `config.toml` alone.
