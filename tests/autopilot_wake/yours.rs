@@ -182,6 +182,24 @@ fn with_yes_a_question_outside_its_area_or_of_another_autopilot_stays_refused() 
 }
 
 #[test]
+fn with_yes_a_chat_of_yours_at_rest_between_turns_is_no_question_to_answer() {
+    let w = pilot_world();
+    let mut sc = w.fake.script.borrow().clone(); sc["worker"] = json!([{ "note": "Here is how I see it.\nThree options: A, B and C." }]); w.script(sc);
+    let id = sw::actions::filing::add(&w.root, "Talk the design through", sw::actions::filing::AddOpts { settings: vec![("chat.only".into(), json!(true))], ..Default::default() }).unwrap().t("id");
+    delegate(&id);
+    let t = settle(&id);
+    assert_eq!((t.s("stage"), t.s("kind")), ("asks", "question"), "a chat rests so after its turn");
+    let _co = in_wake(&w, &["--autopilot.answerYours", "yes"]);
+    for a in [vec!["tell", id.as_str(), "Go with B."], vec!["describe", id.as_str(), "Settle on B."]] {
+        let r = refused(&a);
+        assert!(!r.contains("answerYours"), "{a:?}: no setting allows it: {r}");
+    }
+    assert!(!ok(&["autopilot", "show", "--project", "proj"]).contains(&short(&id)));
+    in_pane(&w, "");
+    assert!(sw::actions::finish_line::details(&id).unwrap().at("sentByAutopilot").is_null());
+}
+
+#[test]
 fn only_the_human_sets_it_and_only_for_a_coordinator() {
     let w = pilot_world();
     let id = w.add("Yours");

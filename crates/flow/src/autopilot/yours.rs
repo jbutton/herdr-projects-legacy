@@ -2,7 +2,8 @@
 //! may `tell` the agent of a task of yours in its area, on its own machine, while it waits with a question (stage
 //! `asks`, kind `question`: never a permission or approval prompt), and `describe` that task. With `no`, the built-in
 //! value, it may do neither. A task of yours is one no autopilot added (you did, or a coordinator on your word) and
-//! that is not left to you. Nothing else of yours opens to it: approve, retry, finish, stop, archive and settings stay
+//! that is not left to you. A chat-only task is never one: it rests at a question after every turn of its
+//! conversation, and that conversation is yours (finish/chat_only.rs). Nothing else of yours opens to it: approve, retry, finish, stop, archive and settings stay
 //! as allow.rs says. Each `tell` and `describe` a wake's turn sends to a task no autopilot added is kept on that task
 //! (`autopilotSent`), and `details <id>` shows it as autopilot's.
 use super::asks::asks;
@@ -19,9 +20,9 @@ pub const ANSWER: &str = "autopilot.answerYours";
 const KEEP: usize = 20;
 /// May it answer the questions of your tasks (`autopilot.answerYours yes`)?
 pub fn answers(co: &Co) -> bool { words(co, ANSWER) == "yes" }
-/// A task of yours in its area, on its own machine: no autopilot added it, and it is not left to you.
+/// A task of yours in its area, on its own machine: no autopilot added it, it is not left to you, and it is no chat.
 pub fn humans(co: &Co, ap: &Obj, t: &Obj) -> bool {
-    in_area(co, t) && !t.b("host") && !t.at("autopilot").is_object() && !task_rec(ap, t.s("id")).is_some_and(|r| r.b("left"))
+    in_area(co, t) && !t.b("host") && !t.at("autopilot").is_object() && !task_rec(ap, t.s("id")).is_some_and(|r| r.b("left")) && !crate::chat_only::is_chat(t)
 }
 /// May it `tell` (and `describe`) this task of yours now: the setting is on, and its agent waits with a question.
 pub fn may_answer(co: &Co, ap: &Obj, t: &Obj) -> bool { answers(co) && humans(co, ap, t) && asks(t) }

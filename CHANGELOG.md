@@ -190,6 +190,6 @@ each. This copy makes no version tags yet, so the list is one section.
   ([#57](https://github.com/jbutton/herdr-projects-legacy/pull/57))
 - `autopilot.answerYours` (off by default): a coordinator on autopilot may answer a task of yours in its area that waits
   with a question, in a wake's turn and the turns after it until you type: `tell` its agent and `describe` the task,
-  never a permission or approval prompt, and nothing else of yours. `autopilot show` says so, and each answer is kept
+  never a permission or approval prompt or a chat-only task, and nothing else of yours. `autopilot show` says so, and each answer is kept
   on the task under `sentByAutopilot` in `details`. A wake may also `describe` its own tasks now, whatever the setting.
   ([#58](https://github.com/jbutton/herdr-projects-legacy/pull/58))

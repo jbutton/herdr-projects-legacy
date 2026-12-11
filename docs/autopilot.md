@@ -293,7 +293,8 @@ says when it thinks one is due.
 decision it already made (a fix it chose after a review) waits until you next write. With `yes`, in a wake's turn and
 the turns after it until you type, it may `tell` the agent of a task of yours in its area, on its own machine, while
 that agent waits with a question (never a permission or approval prompt), and `describe` that task. A task of yours
-is one no autopilot added: you did, or a coordinator on your word. One left to you is not.
+is one no autopilot added: you did, or a coordinator on your word. One left to you is not, and neither is a chat-only
+task: it rests at a question after every turn, and that conversation is yours ([chat-only tasks](chat.md)).
 
 - **It reads first.** Its rules say: re-read the task's latest messages (`details <id>`), since you may have answered in
   the task's own tab; send only an answer it has decided; then tell you in one line what it sent. Once the agent is at
