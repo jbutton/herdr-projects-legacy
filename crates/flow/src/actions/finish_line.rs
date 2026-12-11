@@ -277,6 +277,7 @@ pub fn details(id: &str) -> Res<Value> {
         "usage": crate::usage::words::detail(&t, now()), // its program's usage window, and the task's extra usage (usage/)
         "window": crate::run_window::words::detail(&t, now()), // its run window: open or when it opens, a wait, a pause, a late start (run_window/)
         "addedBy": crate::autopilot::history::added_by(&t), // you, an automation, a coordinator's autopilot, or which coordinator you asked
+        "sentByAutopilot": crate::autopilot::yours::sent(&t), // each tell and describe a coordinator's autopilot sent it (autopilot.answerYours)
     }));
     // Waiting in the queue: its place, and in words ("waiting for a free slot, Q#2", "waiting for disk space, Q#1").
     if let Some(n) = crate::flow::live::queue_place(&t) { let mut q = t.clone(); q.put("queuePlace", n); out.put("queue", json!({ "place": n, "words": crate::shown::queue::words(&q) })); }

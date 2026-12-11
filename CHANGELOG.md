@@ -188,3 +188,8 @@ each. This copy makes no version tags yet, so the list is one section.
   question then waits for you as before with that verdict beside it (the task panel's **Options**, `details <id>`);
   you still decide. A plan's review (`plan.approve reviewer`) is now given the repo's `reviewer.instructions` too.
   ([#57](https://github.com/jbutton/herdr-projects-legacy/pull/57))
+- `autopilot.answerYours` (off by default): a coordinator on autopilot may answer a task of yours in its area that waits
+  with a question, in a wake's turn and the turns after it until you type: `tell` its agent and `describe` the task,
+  never a permission or approval prompt or a chat-only task, and nothing else of yours. `autopilot show` says so, and each answer is kept
+  on the task under `sentByAutopilot` in `details`. A wake may also `describe` its own tasks now, whatever the setting.
+  ([#58](https://github.com/jbutton/herdr-projects-legacy/pull/58))

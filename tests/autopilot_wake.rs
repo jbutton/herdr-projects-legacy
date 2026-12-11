@@ -10,6 +10,8 @@ use sw::json::*;
 
 /// A message of yours after the wake's own makes the rest of its turn yours; a wake queued as a person's words does not.
 mod human_after;
+/// The questions of your tasks: a wake's turn answers them only under `autopilot.answerYours yes`, its own tasks alike.
+mod yours;
 
 /// On, with its first wake (of turning on) typed in and answered, so what follows starts from a quiet coordinator.
 fn on_and_quiet(w: &World, co: &Co, extra: &[&str]) {

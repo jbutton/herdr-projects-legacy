@@ -143,8 +143,8 @@ stalled: no check-in for 3h, last 4 wakes added nothing`.
 **A question wakes it for every task it added** from its own pane, in any turn: also one it added while you chatted
 with it, which it may not look after (a research task always ends on a question that waits for it), in its area or in
 another repo you asked it to add to. That one wakes it with `HSW-84 has a question` all the same, within its hours and
-also with no room left, and stays yours: it may read it and tell you what it found or asks, never answer, retry or
-approve it. Of such a task outside its area, only the question (and its review's end, below) wakes it. A question
+also with no room left, and stays yours: it may read it and tell you what it found or asks, never retry or approve
+it, and answer it only under `autopilot.answerYours yes` ([your tasks' questions](#your-tasks-questions)). Of such a task outside its area, only the question (and its review's end, below) wakes it. A question
 wakes it once, and once more each time the task's agent ends a turn while it still asks, when herdr saw it go to work
 again after the question was reported: an agent that asked as its program hit a usage limit, then carried on by itself
 after the reset, ends with its old question still on its row.
@@ -202,9 +202,10 @@ Autopilot: HSW-84 finished, HSW-88 has a question
 
 No goal, no limits and no counts: **its rules say to read its autopilot first in every wake**, as it stands now, with
 `herdr-projects autopilot show` (`--machine`, `--project <repo>`): its state, goal, today's counts, its tasks under way
-and those that need looking after, the tasks it added in your turns that have a question or whose review ended, and its
-settings in plain words (what it may set and touch, whether it may say yes or add releases). So a change between wakes
-is always picked up, and nothing is repeated in the chat.
+and those that need looking after, the tasks it added in your turns that have a question or whose review ended, under
+`autopilot.answerYours yes` your tasks that wait with a question, and its settings in plain words (what it may set and
+touch, whether it may say yes or add releases). So a change between wakes is always picked up, and nothing is repeated
+in the chat.
 
 Its rules say plainly that **every message that starts with `Autopilot:` is a real wake** from the board, whatever an
 older version of its rules (or an earlier part of its chat) said about other words. When its rules changed while its
@@ -240,6 +241,8 @@ setting that would allow it.
   at once, or after one of its own tasks.
 - **`delegate`** its own tasks, and under `autopilot.scope all` your to-do tasks in its area, on its own machine.
 - **`tell`** the agent of a task it may look after that asks a question; never into a permission or approval prompt.
+  Under `autopilot.answerYours yes`, also the agent of a task of yours that waits with a question (below).
+- **`describe`** its own tasks, and under `autopilot.answerYours yes` a task of yours it may so `tell`.
 - **`retry`** a task it may look after, at most `autopilot.retries` times. Answering a question uses no retry. Never a
   task that was stopped: carrying that on is yours ([a stop holds the whole agent](stopping.md)).
 - **`finish`** a task it may look after whose row says `Finishing` while its agent is at rest (the board missed the end
@@ -284,6 +287,29 @@ asking again.
 Never invent work. No release task (a version bump, a tag, a publish) unless `autopilot.releases yes`; with `no`, it
 says when it thinks one is due.
 
+### Your tasks' questions
+
+**`autopilot.answerYours yes` lets it answer them.** With the built-in `no`, a task of yours is never its to answer: a
+decision it already made (a fix it chose after a review) waits until you next write. With `yes`, in a wake's turn and
+the turns after it until you type, it may `tell` the agent of a task of yours in its area, on its own machine, while
+that agent waits with a question (never a permission or approval prompt), and `describe` that task. A task of yours
+is one no autopilot added: you did, or a coordinator on your word. One left to you is not, and neither is a chat-only
+task: it rests at a question after every turn, and that conversation is yours ([chat-only tasks](chat.md)).
+
+- **It reads first.** Its rules say: re-read the task's latest messages (`details <id>`), since you may have answered in
+  the task's own tab; send only an answer it has decided; then tell you in one line what it sent. Once the agent is at
+  work again, the question is gone and a `tell` is refused.
+- **You can see it.** `autopilot show` says `May touch: its own tasks, and answers the questions of your tasks`, and
+  lists your tasks that wait with a question. Each `tell` and `describe` it sent a task of yours is kept on that task,
+  newest last, under `sentByAutopilot` in `details <id>`: when, whose autopilot, the command and its words.
+- **Nothing else of yours opens.** `approve`, `retry`, `finish`, `stop`, `archive`, a `delegate` beyond what
+  `autopilot.scope` allows, and every `set` or `unset` stay refused on your tasks, as they are with `no`.
+- **It wakes nothing new.** A question of a task of yours it did not add does not wake it: it answers one it finds in a
+  wake it had for another reason, or that it added in a turn of yours ([when it wakes](#when-it-wakes)).
+- **A refused `tell` or `describe`** of your task names the rule, and with `no` names `autopilot.answerYours yes`.
+
+Its own tasks are the same under `yes` and `no`.
+
 ## Its settings
 
 A coordinator has settings as a task has, looked up by the same rule, the nearest answer wins:
@@ -325,6 +351,7 @@ your entry for that repo. While autopilot is on, `Enter` on an autopilot row oth
 | `autopilot.mayChange` | `none` | the task settings it may give its tasks |
 | `autopilot.scope` | `own` | `all`: it may also start your to-do tasks |
 | `autopilot.approve` | `no` | it may say yes for its tasks: overrides `merge.by` |
+| `autopilot.answerYours` | `no` | it may answer your tasks' questions in a wake |
 | `autopilot.switchOthers` | `no` | it may turn others on by itself |
 | `autopilot.releases` | `no` | it may add a release task |
 | `autopilot.retries` | `1` | retries of one task before it is left to you |
