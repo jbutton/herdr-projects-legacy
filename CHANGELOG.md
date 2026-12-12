@@ -198,3 +198,8 @@ each. This copy makes no version tags yet, so the list is one section.
   `waiting for its window`) beside a still `◷`, the board's own mark for a task that waits, which its board row now
   shows too, in the queue's colour. Every queued task gets the same `◷` in the sidebar.
   ([#59](https://github.com/jbutton/herdr-projects-legacy/pull/59))
+- A guard on Claude agents' shell commands: a task's agent, its reviewer and the coordinator ask
+  `herdr-projects guard` before each Bash command, which refuses what would take down every agent at once (`herdr
+  server stop`, `herdr update`, `herdr session stop`, `herdr-projects update`, `pkill`/`killall` of herdr, Claude Code
+  or Codex) and tells the agent to ask you. A command that only names one still runs. Codex agents have none yet.
+  ([how work gets done](docs/how-work-gets-done.md#the-guard-on-an-agents-shell-commands))

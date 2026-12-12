@@ -17,6 +17,14 @@ fn hook_command(h: &Hook) -> Vec<String> {
     if h.role == "reviewer" { c.extend(["--round".to_string(), h.round.to_string()]); }
     c
 }
+/// Launch arguments that only put the board's guard on its shell commands (guard.rs), for an agent the turn-end hook is
+/// not given to (a coordinator): a settings file in `dir`, for Claude Code. Nothing for another program.
+pub fn guard_args(kind: &str, shim: &str, dir: &Path) -> Res<Vec<String>> {
+    if kind != "claude" { return Ok(vec![]); }
+    let file = dir.join("guard.json");
+    write_private(&file, &json!({ "hooks": { "PreToolUse": super::guard::hook(shim) } }).to_string())?;
+    Ok(vec!["--settings".into(), file.display().to_string()])
+}
 pub(crate) fn write_private(file: &Path, text: &str) -> Res<()> {
     use std::os::unix::fs::OpenOptionsExt;
     let mut f = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(file)?;
@@ -35,8 +43,8 @@ pub fn hook_args(kind: &str, h: &Hook) -> Res<Option<Vec<String>>> {
             let file = h.dir.join(format!("hook-{}.json", h.role));
             let one = json!([{ "hooks": [{ "type": "command", "command": command, "async": true }] }]);
             // Its status line is the board's, which keeps where the agent stands in its usage window and then shows
-            // yours (statusline.rs).
-            write_private(&file, &json!({ "hooks": { "Stop": one, "StopFailure": one }, "idleCompaction": false, "statusLine": super::statusline::setting(h) }).to_string())?;
+            // yours (statusline.rs). Its shell commands are asked of the board's guard first (guard.rs).
+            write_private(&file, &json!({ "hooks": { "Stop": one, "StopFailure": one, "PreToolUse": super::guard::hook(&h.shim) }, "idleCompaction": false, "statusLine": super::statusline::setting(h) }).to_string())?;
             Ok(Some(vec!["--settings".into(), file.display().to_string()]))
         }
         // Codex runs one `notify` program at each turn end. Given at launch it would replace one the user configured,

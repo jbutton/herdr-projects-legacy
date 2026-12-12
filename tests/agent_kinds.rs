@@ -29,6 +29,8 @@ mod codex_sessions;
 mod pi_trust;
 /// OpenCode 2 started on its model through a conversation made first (#394).
 mod opencode_v2;
+/// The guard on a Claude agent's shell commands (upstream Shepherdr #1302).
+mod guard;
 
 fn args(k: &str, o: StartOpts) -> Vec<String> { start_args(k, &o).unwrap() }
 fn opts(model: &str, effort: &str) -> StartOpts { StartOpts { model: model.into(), effort: effort.into(), ..Default::default() } }
