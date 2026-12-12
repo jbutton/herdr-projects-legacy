@@ -60,6 +60,10 @@ fn the_box_talks_to_one_long_lived_coordinator_started_once_with_nothing_held_ba
     let args: Vec<String> = ag.arr("args").iter().map(text).collect();
     assert!(args.contains(&"--dangerously-skip-permissions".into()) && args.contains(&"--session-id".into()) && !args.contains(&"--append-system-prompt-file".into()));
     assert!(!args.iter().any(|x| x.contains("allowedTools") || x == "--tools"), "nothing is held back from it");
+    // Its shell commands are asked of the board's guard first (agents/guard.rs).
+    let settings = &args[args.iter().position(|x| x == "--settings").expect("a settings file of its own") + 1];
+    let guard = sw::store::files::read_json(std::path::Path::new(settings)).unwrap();
+    assert!(guard["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap_or("").ends_with("' guard"), "{guard}");
     assert!(read(&sw::coordinator::state::home(&socket).join("AGENTS.md")).contains("You are the Coordinator of the human's work board"));
     assert_eq!(ag.arr("prompts")[0].s(""), "", "{}", ag.at("prompts"));
     assert_eq!(text(&ag.arr("prompts")[0]), "build a login page", "your words go in exactly as typed");

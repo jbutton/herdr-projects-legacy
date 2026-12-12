@@ -46,7 +46,9 @@ fn claude_code_plans_with_its_usual_access_in_the_mount_saves_plan_md_and_is_sta
     let a = sw::agents::adapter::hook_args("claude", &h).unwrap().unwrap();
     let file = &a[a.iter().position(|x| x == "--settings").unwrap() + 1];
     let hooks = sw::store::files::read_json(std::path::Path::new(file)).unwrap().at("hooks").clone();
-    assert_eq!(hooks.as_object().unwrap().keys().collect::<Vec<_>>(), ["Stop", "StopFailure"]);
+    let mut keys = hooks.as_object().unwrap().keys().collect::<Vec<_>>();
+    keys.sort();
+    assert_eq!(keys, ["PreToolUse", "Stop", "StopFailure"], "the turn-end hooks and the guard (agents/guard.rs)");
     // A Claude Code an older board started in plan mode still has its plan taken, for one release (plan/presented.rs):
     // a wrong token or no plan lets the tool through; the plan is saved, and the tool refused with the structured deny.
     use sw::plan::presented::{presented, SAVED};

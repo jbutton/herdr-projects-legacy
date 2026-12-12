@@ -108,6 +108,19 @@ Nothing is written to your own agent settings, and your own hooks keep running, 
 its idle compaction off (`"idleCompaction": false`): it would shrink the session of a finished task left waiting about
 an hour, which Herdr counts as a turn. A compaction in the saved conversation is never read as a new prompt either.
 
+### The guard on an agent's shell commands
+
+A Claude agent's launch settings (a task's agent and reviewer, and the coordinator, which gets a settings file with only
+this) ask `herdr-projects guard` before each Bash command (Claude Code's `PreToolUse` hook). It refuses what would take
+down every agent at once, this one too: `herdr server stop`, `herdr session stop` or `delete`, `herdr update`,
+`herdr-projects update`, `pkill` or `killall` of herdr, Claude Code or Codex, and `launchctl` or `systemctl` stopping
+herdr. The agent reads why, and is told to ask you to run it yourself. Words are read as the shell reads them: through
+`;`, `&&`, pipes, `$(…)`, `sh -c` and `eval`, past variables set before the command and `sudo`, `env` or `timeout` in
+front of it, while a command that only names one (`grep "herdr server stop"`, a commit message) runs. It is a guard
+against a mistake, not a sandbox: an agent that means to can still find a way round it. Codex agents have no guard: a
+hook Codex has not seen stops it at its "Hooks need review" screen, and the board does not answer that screen for you.
+(Upstream Shepherdr #1302, where a task's agent stopped the live server and every agent with it.)
+
 At each turn's end, the hook runs `herdr-projects turn-ended` (silent, at most two seconds, protected by a per-launch
 secret). The finish line then reads the end of that agent's saved conversation: its last message, an API or login error,
 its token use. That file is looked for only where the program keeps it, never by reading through a long history: pi's

@@ -7,6 +7,7 @@ pub mod codex_files;
 pub mod codex_trust;
 pub mod continued;
 pub mod efforts;
+pub mod guard;
 pub mod hand_limits;
 pub mod helpers;
 pub mod homes;
